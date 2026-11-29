@@ -277,13 +277,17 @@ void main() {
                   'id': 9,
                   'restaurant': 12,
                   'restaurant_name': 'Vienna Biomarkt',
-                  'store_type': 'GENERAL_MARKET',
+                  'restaurant_store_type': 'GENERAL_MARKET',
                   'year': 2026,
                   'month': 10,
                   'period_label': '10.2026',
-                  'status': 'READY',
+                  'status': 'COMPLETED',
                   'row_count': 44,
-                  'summary_json': {'gross_total_eur': '1890.50'},
+                  'summary_json': {
+                    'wert_total': '1890.50',
+                    'delivery_order_count': 30,
+                    'pickup_order_count': 14,
+                  },
                   'download_url': 'https://cdn.example.test/old.pdf',
                 },
               ],
@@ -300,11 +304,11 @@ void main() {
               'id': 9,
               'restaurant': 12,
               'restaurant_name': 'Vienna Biomarkt',
-              'store_type': 'GENERAL_MARKET',
+              'restaurant_store_type': 'GENERAL_MARKET',
               'year': 2026,
               'month': 10,
               'period_label': '10.2026',
-              'status': 'READY',
+              'status': 'COMPLETED',
               'row_count': 44,
               'download_url': 'https://cdn.example.test/fresh-signed.pdf?sig=abc',
             }),
@@ -329,7 +333,11 @@ void main() {
       final state = container.read(monthlyExportsProvider);
       expect(state.exports, hasLength(1));
       expect(state.exports.first.periodLabel, '10.2026');
+      expect(state.exports.first.isReady, isTrue);
+      expect(state.exports.first.isGeneralMarket, isTrue);
       expect(state.exports.first.grossTotalEur, 1890.50);
+      expect(state.exports.first.deliveryCount, 30);
+      expect(state.exports.first.pickupCount, 14);
 
       final freshUrl = await container
           .read(monthlyExportsProvider.notifier)
@@ -337,7 +345,12 @@ void main() {
       expect(freshUrl, 'https://cdn.example.test/fresh-signed.pdf?sig=abc');
     });
 
-    testWidgets('MonthlyExportsScreen renders statements', (tester) async {
+    testWidgets('MonthlyExportsScreen renders statements and hides download for FAILED', (tester) async {
+      tester.view.physicalSize = const Size(390, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final dio = Dio();
       dio.httpClientAdapter = _MockDioAdapter((options, _) {
         if (options.path == '/api/seller/exports/monthly/') {
@@ -348,12 +361,30 @@ void main() {
                   'id': 9,
                   'restaurant': 12,
                   'restaurant_name': 'Vienna Biomarkt',
+                  'restaurant_store_type': 'GENERAL_MARKET',
                   'year': 2026,
                   'month': 10,
                   'period_label': '10.2026',
-                  'status': 'READY',
+                  'status': 'COMPLETED',
                   'row_count': 44,
-                  'summary_json': {'gross_total_eur': '1890.50'},
+                  'summary_json': {
+                    'wert_total': '1890.50',
+                    'delivery_order_count': 30,
+                    'pickup_order_count': 14,
+                  },
+                },
+                {
+                  'id': 10,
+                  'restaurant': 12,
+                  'restaurant_name': 'Vienna Biomarkt',
+                  'restaurant_store_type': 'GENERAL_MARKET',
+                  'year': 2026,
+                  'month': 9,
+                  'period_label': '09.2026',
+                  'status': 'FAILED',
+                  'row_count': 0,
+                  'error_message': 'PDF render failed',
+                  'summary_json': {},
                 },
               ],
             }),
@@ -381,8 +412,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('10.2026'), findsOneWidget);
-      expect(find.text('Vienna Biomarkt'), findsOneWidget);
+      expect(find.text('09.2026'), findsOneWidget);
+      expect(find.text('Vienna Biomarkt'), findsNWidgets(2));
+      expect(find.text('€1890.50'), findsOneWidget);
+      expect(find.text('PDF render failed'), findsOneWidget);
       expect(find.byKey(const ValueKey('download-monthly-pdf-9')), findsOneWidget);
+      expect(find.byKey(const ValueKey('download-monthly-pdf-10')), findsNothing);
     });
 
     testWidgets(

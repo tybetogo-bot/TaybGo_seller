@@ -41,7 +41,7 @@
     "required": "Erfuerderlech",
     "missing": "Feelt",
     "all": "All",
-    "refresh": "Refresh"
+    "refresh": "Aktualiséieren"
   },
   "auth": {
     "phoneNumber": "Telefonsnummer",
@@ -77,8 +77,8 @@
     "sendResetLink": "Reset-Link schécken",
     "backToLogin": "Zréck zum Login",
     "changePhone": "Telefonsnummer änneren",
-    "emailGateTitle": "Add Your Email Address",
-    "emailGateSubtitle": "A valid email address is required for store statements and account notifications."
+    "emailGateTitle": "Är E-Mail-Adress derbäisetzen",
+    "emailGateSubtitle": "Eng gëlteg E-Mail-Adress ass fir d’Geschäftsofrechnungen a Kontobenoriichtegungen néideg."
   },
   "update": {
     "requiredTitle": "Aktualiséierung erfuerderlech",
@@ -483,15 +483,15 @@
       "timingSection": "Virbereedung a Chauffer",
       "refreshRequired": "D’Zäitoptiounen hu geännert. Kuckt déi aktualiséiert Bestellung un, éier Dir et nach eng Kéier probéiert."
     },
-    "inStorePickup": "IN-STORE PICKUP",
-    "awaitingCustomerApproval": "Awaiting customer approval",
-    "changeRequestPendingAcceptBlocked": "Cannot accept order while a customer change request is pending.",
-    "markReadyForPickup": "Mark Ready for Pickup",
-    "completePickup": "Complete Pickup",
-    "attachments": "Customer Attachments",
-    "paidViaGiftCard": "Paid via Gift Card",
-    "cardDue": "Card Due",
-    "cashDue": "Cash Due"
+    "inStorePickup": "OFHUELEN AM BUTTEK",
+    "awaitingCustomerApproval": "Waart op d’Zoustëmmung vum Client",
+    "changeRequestPendingAcceptBlocked": "D’Bestellung kann net ugeholl ginn, soulaang eng Ännerungsufro vum Client op ass.",
+    "markReadyForPickup": "Als fäerdeg fir d’Ofhuele markéieren",
+    "completePickup": "Ofhuelung ofschléissen",
+    "attachments": "Clients-Bäilagen",
+    "paidViaGiftCard": "Mat Kaddoskaart bezuelt",
+    "cardDue": "Rescht per Kaart",
+    "cashDue": "Rescht boer"
   },
   "address": {
     "search": "Adress sichen...",
@@ -585,8 +585,8 @@
     "markUnavailable": "Als net verfügbar markéieren",
     "viewItem": "Artikel gesinn",
     "swipeToDelete": "Fir ze läschen wëschen",
-    "stockQuantity": "Stock Quantity",
-    "outOfStock": "Out of Stock (0)"
+    "stockQuantity": "Lagerbestand",
+    "outOfStock": "Ausverkaaft (0)"
   },
   "coupons": {
     "title": "Couponen",
@@ -940,7 +940,7 @@
     "imageTooLarge": "Bild muss ënner 5MB sinn",
     "invalidImageFormat": "Nëmmen JPG, PNG a WEBP Formate sinn erlaabt",
     "imageRequired": "Wielt w.e.g. e Bild",
-    "invalidQuantity": "Please enter a valid non-negative integer."
+    "invalidQuantity": "Gitt w.e.g. eng gëlteg net-negativ ganz Zuel an."
   },
   "time": {
     "justNow": "Grad elo",
@@ -1557,19 +1557,22 @@
     "logout": "Ofmellen"
   },
   "store": {
-    "storeType": "Store Type",
+    "storeType": "Buttekstyp",
     "typeRestaurant": "Restaurant",
-    "typeGeneralMarket": "General Market / Supermarket",
-    "minOrderAmount": "Minimum Order Amount (items subtotal)"
+    "typeGeneralMarket": "Epicerie / Supermarché",
+    "minOrderAmount": "Mindestbestellwäert (Artikelen-Zwëschesumm)"
   },
   "monthlyExports": {
-    "title": "Monthly Reports (PDF)",
-    "subtitle": "Monthly Umsatzbericht PDF statements generated per store.",
-    "year": "Year",
-    "month": "Month",
-    "orders": "orders",
-    "empty": "No monthly reports available for the selected filters.",
-    "downloadPdf": "Download PDF",
-    "downloadFailed": "Could not open the monthly PDF report."
+    "title": "Méintlech Rapporte (PDF)",
+    "subtitle": "Méintlech Umsatzbericht-PDF-Ofrechnunge pro Buttek.",
+    "year": "Joer",
+    "month": "Mount",
+    "orders": "Bestellungen",
+    "empty": "Keng méintlech Rapporte fir déi gewielte Filtere fonnt.",
+    "downloadPdf": "PDF eroflueden",
+    "downloadFailed": "De méintleche PDF-Rapport konnt net opgemaach ginn.",
+    "statusCompleted": "Ofgeschloss",
+    "statusPending": "Am Gaang",
+    "statusFailed": "Feelgeschloen"
   }
 }

@@ -40,8 +40,8 @@
     "optional": "Opzionale",
     "required": "Obbligatorio",
     "missing": "Mancante",
-    "all": "All",
-    "refresh": "Refresh"
+    "all": "Tutti",
+    "refresh": "Aggiorna"
   },
   "auth": {
     "phoneNumber": "Numero di telefono",
@@ -77,8 +77,8 @@
     "sendResetLink": "Invia link di ripristino",
     "backToLogin": "Torna al login",
     "changePhone": "Cambia numero di telefono",
-    "emailGateTitle": "Add Your Email Address",
-    "emailGateSubtitle": "A valid email address is required for store statements and account notifications."
+    "emailGateTitle": "Aggiungi il tuo indirizzo e-mail",
+    "emailGateSubtitle": "È necessario un indirizzo e-mail valido per i rendiconti mensili e le notifiche account."
   },
   "update": {
     "requiredTitle": "Aggiornamento richiesto",
@@ -483,15 +483,15 @@
       "timingSection": "Preparazione e corriere",
       "refreshRequired": "Le opzioni temporali sono cambiate. Controlla l’ordine aggiornato prima di riprovare."
     },
-    "inStorePickup": "IN-STORE PICKUP",
-    "awaitingCustomerApproval": "Awaiting customer approval",
-    "changeRequestPendingAcceptBlocked": "Cannot accept order while a customer change request is pending.",
-    "markReadyForPickup": "Mark Ready for Pickup",
-    "completePickup": "Complete Pickup",
-    "attachments": "Customer Attachments",
-    "paidViaGiftCard": "Paid via Gift Card",
-    "cardDue": "Card Due",
-    "cashDue": "Cash Due"
+    "inStorePickup": "RITIRO IN NEGOZIO",
+    "awaitingCustomerApproval": "In attesa di approvazione del cliente",
+    "changeRequestPendingAcceptBlocked": "Impossibile accettare l’ordine mentre una richiesta di modifica è in sospeso.",
+    "markReadyForPickup": "Segna pronto per il ritiro",
+    "completePickup": "Completa ritiro",
+    "attachments": "Allegati del cliente",
+    "paidViaGiftCard": "Pagato con carta regalo",
+    "cardDue": "Residuo con carta",
+    "cashDue": "Residuo in contanti"
   },
   "address": {
     "search": "Cerca indirizzo...",
@@ -585,8 +585,8 @@
     "markUnavailable": "Segna non disponibile",
     "viewItem": "Vedi articolo",
     "swipeToDelete": "Scorri per eliminare",
-    "stockQuantity": "Stock Quantity",
-    "outOfStock": "Out of Stock (0)"
+    "stockQuantity": "Quantità in magazzino",
+    "outOfStock": "Esaurito (0)"
   },
   "coupons": {
     "title": "Coupon",
@@ -940,7 +940,7 @@
     "imageTooLarge": "L'immagine deve essere inferiore a 5 MB",
     "invalidImageFormat": "Sono consentiti solo i formati JPG, PNG e WEBP",
     "imageRequired": "Seleziona un'immagine",
-    "invalidQuantity": "Please enter a valid non-negative integer."
+    "invalidQuantity": "Inserisci un numero intero non negativo valido."
   },
   "time": {
     "justNow": "Proprio ora",
@@ -1557,19 +1557,22 @@
     "logout": "Esci"
   },
   "store": {
-    "storeType": "Store Type",
-    "typeRestaurant": "Restaurant",
-    "typeGeneralMarket": "General Market / Supermarket",
-    "minOrderAmount": "Minimum Order Amount (items subtotal)"
+    "storeType": "Tipo di negozio",
+    "typeRestaurant": "Ristorante",
+    "typeGeneralMarket": "Alimentari / Supermercato",
+    "minOrderAmount": "Importo minimo ordine (subtotale articoli)"
   },
   "monthlyExports": {
-    "title": "Monthly Reports (PDF)",
-    "subtitle": "Monthly Umsatzbericht PDF statements generated per store.",
-    "year": "Year",
-    "month": "Month",
-    "orders": "orders",
-    "empty": "No monthly reports available for the selected filters.",
-    "downloadPdf": "Download PDF",
-    "downloadFailed": "Could not open the monthly PDF report."
+    "title": "Report mensili (PDF)",
+    "subtitle": "Rendiconti PDF mensili Umsatzbericht generati per negozio.",
+    "year": "Anno",
+    "month": "Mese",
+    "orders": "ordini",
+    "empty": "Nessun report mensile disponibile per i filtri selezionati.",
+    "downloadPdf": "Scarica PDF",
+    "downloadFailed": "Impossibile aprire il report PDF mensile.",
+    "statusCompleted": "Completato",
+    "statusPending": "In sospeso",
+    "statusFailed": "Non riuscito"
   }
 }

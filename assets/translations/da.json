@@ -40,8 +40,8 @@
     "optional": "Valgfri",
     "required": "Påkrævet",
     "missing": "Mangler",
-    "all": "All",
-    "refresh": "Refresh"
+    "all": "Alle",
+    "refresh": "Opdater"
   },
   "auth": {
     "phoneNumber": "Telefonnummer",
@@ -77,8 +77,8 @@
     "sendResetLink": "Send nulstillingslink",
     "backToLogin": "Tilbage til login",
     "changePhone": "Skift telefonnummer",
-    "emailGateTitle": "Add Your Email Address",
-    "emailGateSubtitle": "A valid email address is required for store statements and account notifications."
+    "emailGateTitle": "Tilføj din e-mailadresse",
+    "emailGateSubtitle": "En gyldig e-mailadresse er påkrævet til månedsopgørelser og kontomeddelelser."
   },
   "update": {
     "requiredTitle": "Opdatering påkrævet",
@@ -483,15 +483,15 @@
       "timingSection": "Tilberedning og chauffør",
       "refreshRequired": "Tidsindstillingerne er ændret. Se den opdaterede ordre, før du prøver igen."
     },
-    "inStorePickup": "IN-STORE PICKUP",
-    "awaitingCustomerApproval": "Awaiting customer approval",
-    "changeRequestPendingAcceptBlocked": "Cannot accept order while a customer change request is pending.",
-    "markReadyForPickup": "Mark Ready for Pickup",
-    "completePickup": "Complete Pickup",
-    "attachments": "Customer Attachments",
-    "paidViaGiftCard": "Paid via Gift Card",
-    "cardDue": "Card Due",
-    "cashDue": "Cash Due"
+    "inStorePickup": "AFHENTNING I BUTIK",
+    "awaitingCustomerApproval": "Afventer kundegodkendelse",
+    "changeRequestPendingAcceptBlocked": "Kan ikke acceptere ordren, mens en kundeændringsanmodning afventer.",
+    "markReadyForPickup": "Marker klar til afhentning",
+    "completePickup": "Fuldfør afhentning",
+    "attachments": "Kundebilag",
+    "paidViaGiftCard": "Betalt med gavekort",
+    "cardDue": "Restbeløb med kort",
+    "cashDue": "Kontant restbeløb"
   },
   "address": {
     "search": "Søg adresse...",
@@ -585,8 +585,8 @@
     "markUnavailable": "Markér ikke tilgængelig",
     "viewItem": "Vis vare",
     "swipeToDelete": "Stryg for at slette",
-    "stockQuantity": "Stock Quantity",
-    "outOfStock": "Out of Stock (0)"
+    "stockQuantity": "Lagerantal",
+    "outOfStock": "Udsolgt (0)"
   },
   "coupons": {
     "title": "Kuponer",
@@ -940,7 +940,7 @@
     "imageTooLarge": "Billedet skal være under 5 MB",
     "invalidImageFormat": "Kun JPG, PNG og WEBP-formater er tilladt",
     "imageRequired": "Vælg venligst et billede",
-    "invalidQuantity": "Please enter a valid non-negative integer."
+    "invalidQuantity": "Indtast venligst et gyldigt ikke-negativt heltal."
   },
   "time": {
     "justNow": "Lige nu",
@@ -1557,19 +1557,22 @@
     "logout": "Log ud"
   },
   "store": {
-    "storeType": "Store Type",
+    "storeType": "Butikstype",
     "typeRestaurant": "Restaurant",
-    "typeGeneralMarket": "General Market / Supermarket",
-    "minOrderAmount": "Minimum Order Amount (items subtotal)"
+    "typeGeneralMarket": "Dagligvarer / Supermarked",
+    "minOrderAmount": "Minimumsordreværdi (vare-subtotal)"
   },
   "monthlyExports": {
-    "title": "Monthly Reports (PDF)",
-    "subtitle": "Monthly Umsatzbericht PDF statements generated per store.",
-    "year": "Year",
-    "month": "Month",
-    "orders": "orders",
-    "empty": "No monthly reports available for the selected filters.",
+    "title": "Månedlige rapporter (PDF)",
+    "subtitle": "Månedlige Umsatzbericht PDF-opgørelser genereret pr. butik.",
+    "year": "År",
+    "month": "Måned",
+    "orders": "ordrer",
+    "empty": "Ingen månedlige rapporter fundet for de valgte filtre.",
     "downloadPdf": "Download PDF",
-    "downloadFailed": "Could not open the monthly PDF report."
+    "downloadFailed": "Kunne ikke åbne den månedlige PDF-rapport.",
+    "statusCompleted": "Fuldført",
+    "statusPending": "Afventer",
+    "statusFailed": "Mislykkedes"
   }
 }

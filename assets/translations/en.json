@@ -1748,6 +1748,9 @@
     "orders": "orders",
     "empty": "No monthly reports available for the selected filters.",
     "downloadPdf": "Download PDF",
-    "downloadFailed": "Could not open the monthly PDF report."
+    "downloadFailed": "Could not open the monthly PDF report.",
+    "statusCompleted": "Completed",
+    "statusPending": "Pending",
+    "statusFailed": "Failed"
   }
 }

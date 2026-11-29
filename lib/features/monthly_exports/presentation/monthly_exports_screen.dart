@@ -248,10 +248,21 @@ class _MonthlyExportCard extends StatelessWidget {
   final bool isDownloading;
   final VoidCallback? onDownload;
 
+  String _localizedStatus(String status) {
+    return switch (status.toUpperCase()) {
+      'COMPLETED' || 'READY' => 'monthlyExports.statusCompleted'.tr,
+      'FAILED' => 'monthlyExports.statusFailed'.tr,
+      'PENDING' => 'monthlyExports.statusPending'.tr,
+      _ => status,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final statusColor = export.isReady ? AppColors.success : AppColors.warning;
+    final statusColor = export.isReady
+        ? AppColors.success
+        : (export.isFailed ? AppColors.error : AppColors.warning);
 
     return AppCard(
       child: Column(
@@ -306,7 +317,7 @@ class _MonthlyExportCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6.r),
                 ),
                 child: Text(
-                  export.status,
+                  _localizedStatus(export.status),
                   style: TextStyle(
                     fontSize: 11.sp,
                     fontWeight: FontWeight.w600,

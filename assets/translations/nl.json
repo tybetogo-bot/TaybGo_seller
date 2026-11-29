@@ -1570,6 +1570,9 @@
     "orders": "bestellingen",
     "empty": "Geen maandrapporten beschikbaar voor deze filters.",
     "downloadPdf": "PDF downloaden",
-    "downloadFailed": "Kan het maandelijkse PDF-rapport niet openen."
+    "downloadFailed": "Kan het maandelijkse PDF-rapport niet openen.",
+    "statusCompleted": "Voltooid",
+    "statusPending": "In behandeling",
+    "statusFailed": "Mislukt"
   }
 }

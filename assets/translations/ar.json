@@ -1748,6 +1748,9 @@
     "orders": "طلبات",
     "empty": "لا توجد تقارير شهرية مطابقة للخيارات المحددة.",
     "downloadPdf": "تنزيل PDF",
-    "downloadFailed": "تعذر فتح التقرير الشهري."
+    "downloadFailed": "تعذر فتح التقرير الشهري.",
+    "statusCompleted": "مكتمل",
+    "statusPending": "قيد الإنشاء",
+    "statusFailed": "فشل"
   }
 }

@@ -48,7 +48,12 @@ class SellerMonthlyExport {
     this.grossTotalEur = 0.0,
   });
 
-  bool get isReady => status.toUpperCase() == 'READY';
+  bool get isReady {
+    final normalized = status.toUpperCase();
+    return normalized == 'COMPLETED' || normalized == 'READY';
+  }
+
+  bool get isFailed => status.toUpperCase() == 'FAILED';
   bool get hasDownload => downloadUrl != null && downloadUrl!.trim().isNotEmpty;
   bool get isGeneralMarket => storeType.toUpperCase() == 'GENERAL_MARKET';
 
@@ -68,7 +73,10 @@ class SellerMonthlyExport {
       id: _parseInt(json['id']),
       restaurantId: _parseInt(json['restaurant'] ?? json['restaurant_id']),
       restaurantName: (json['restaurant_name'] ?? '').toString(),
-      storeType: (json['store_type'] ?? 'RESTAURANT').toString().toUpperCase(),
+      storeType:
+          (json['restaurant_store_type'] ?? json['store_type'] ?? 'RESTAURANT')
+              .toString()
+              .toUpperCase(),
       year: year,
       month: month,
       periodLabel: (json['period_label'] ?? fallbackPeriod).toString(),
@@ -80,10 +88,17 @@ class SellerMonthlyExport {
           ? DateTime.tryParse(json['generated_at'] as String)
           : null,
       errorMessage: json['error_message']?.toString(),
-      deliveryCount: _parseInt(summary['delivery_count']),
-      pickupCount: _parseInt(summary['pickup_count']),
+      deliveryCount: _parseInt(
+        summary['delivery_order_count'] ?? summary['delivery_count'],
+      ),
+      pickupCount: _parseInt(
+        summary['pickup_order_count'] ?? summary['pickup_count'],
+      ),
       grossTotalEur: _parseDouble(
-        summary['gross_total_eur'] ?? summary['gross_total'],
+        summary['wert_total'] ??
+            summary['goods_total'] ??
+            summary['gross_total_eur'] ??
+            summary['gross_total'],
       ),
     );
   }

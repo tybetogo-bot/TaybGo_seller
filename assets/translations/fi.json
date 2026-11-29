@@ -40,8 +40,8 @@
     "optional": "Valinnainen",
     "required": "Pakollinen",
     "missing": "Puuttuu",
-    "all": "All",
-    "refresh": "Refresh"
+    "all": "Kaikki",
+    "refresh": "Päivitä"
   },
   "auth": {
     "phoneNumber": "Puhelinnumero",
@@ -77,8 +77,8 @@
     "sendResetLink": "Lähetä palautuslinkki",
     "backToLogin": "Takaisin kirjautumiseen",
     "changePhone": "Vaihda puhelinnumero",
-    "emailGateTitle": "Add Your Email Address",
-    "emailGateSubtitle": "A valid email address is required for store statements and account notifications."
+    "emailGateTitle": "Lisää sähköpostiosoitteesi",
+    "emailGateSubtitle": "Kelvollinen sähköpostiosoite vaaditaan kuukausiraportteja ja tilin ilmoituksia varten."
   },
   "update": {
     "requiredTitle": "Päivitys vaaditaan",
@@ -483,15 +483,15 @@
       "timingSection": "Valmistus ja kuljettaja",
       "refreshRequired": "Aikavalinnat ovat muuttuneet. Tarkista päivitetty tilaus ennen uutta yritystä."
     },
-    "inStorePickup": "IN-STORE PICKUP",
-    "awaitingCustomerApproval": "Awaiting customer approval",
-    "changeRequestPendingAcceptBlocked": "Cannot accept order while a customer change request is pending.",
-    "markReadyForPickup": "Mark Ready for Pickup",
-    "completePickup": "Complete Pickup",
-    "attachments": "Customer Attachments",
-    "paidViaGiftCard": "Paid via Gift Card",
-    "cardDue": "Card Due",
-    "cashDue": "Cash Due"
+    "inStorePickup": "NOUTO MYYMÄLÄSTÄ",
+    "awaitingCustomerApproval": "Odottaa asiakkaan hyväksyntää",
+    "changeRequestPendingAcceptBlocked": "Tilausta ei voi hyväksyä, kun asiakkaan muutospyyntö odottaa.",
+    "markReadyForPickup": "Merkitse valmiiksi noudettavaksi",
+    "completePickup": "Viimeistele nouto",
+    "attachments": "Asiakkaan liitteet",
+    "paidViaGiftCard": "Maksettu lahjakortilla",
+    "cardDue": "Kortilla maksettava",
+    "cashDue": "Käteisellä maksettava"
   },
   "address": {
     "search": "Hae osoitetta...",
@@ -585,8 +585,8 @@
     "markUnavailable": "Merkitse ei saatavilla",
     "viewItem": "Näytä tuote",
     "swipeToDelete": "Pyyhkäise poistaaksesi",
-    "stockQuantity": "Stock Quantity",
-    "outOfStock": "Out of Stock (0)"
+    "stockQuantity": "Varastomäärä",
+    "outOfStock": "Loppu varastosta (0)"
   },
   "coupons": {
     "title": "Kupongit",
@@ -940,7 +940,7 @@
     "imageTooLarge": "Kuvan on oltava alle 5 Mt",
     "invalidImageFormat": "Sallitut muodot ovat vain JPG, PNG ja WEBP",
     "imageRequired": "Valitse kuva",
-    "invalidQuantity": "Please enter a valid non-negative integer."
+    "invalidQuantity": "Anna kelvollinen ei-negatiivinen kokonaisluku."
   },
   "time": {
     "justNow": "Juuri nyt",
@@ -1557,19 +1557,22 @@
     "logout": "Kirjaudu ulos"
   },
   "store": {
-    "storeType": "Store Type",
-    "typeRestaurant": "Restaurant",
-    "typeGeneralMarket": "General Market / Supermarket",
-    "minOrderAmount": "Minimum Order Amount (items subtotal)"
+    "storeType": "Myymälätyyppi",
+    "typeRestaurant": "Ravintola",
+    "typeGeneralMarket": "Ruokakauppa / Supermarket",
+    "minOrderAmount": "Vähimmäistilaussumma (tuotteiden välisumma)"
   },
   "monthlyExports": {
-    "title": "Monthly Reports (PDF)",
-    "subtitle": "Monthly Umsatzbericht PDF statements generated per store.",
-    "year": "Year",
-    "month": "Month",
-    "orders": "orders",
-    "empty": "No monthly reports available for the selected filters.",
-    "downloadPdf": "Download PDF",
-    "downloadFailed": "Could not open the monthly PDF report."
+    "title": "Kuukausiraportit (PDF)",
+    "subtitle": "Myymäläkohtaiset kuukausittaiset Umsatzbericht-PDF-tiliotteet.",
+    "year": "Vuosi",
+    "month": "Kuukausi",
+    "orders": "tilausta",
+    "empty": "Valituilla suodattimilla ei löytynyt kuukausiraportteja.",
+    "downloadPdf": "Lataa PDF",
+    "downloadFailed": "Kuukausittaista PDF-raporttia ei voitu avata.",
+    "statusCompleted": "Valmis",
+    "statusPending": "Odottaa",
+    "statusFailed": "Epäonnistui"
   }
 }

@@ -1571,6 +1571,9 @@
     "orders": "Bestellungen",
     "empty": "Keine Monatsberichte für die gewählten Filter vorhanden.",
     "downloadPdf": "PDF herunterladen",
-    "downloadFailed": "Monatsbericht-PDF konnte nicht geöffnet werden."
+    "downloadFailed": "Monatsbericht-PDF konnte nicht geöffnet werden.",
+    "statusCompleted": "Abgeschlossen",
+    "statusPending": "Ausstehend",
+    "statusFailed": "Fehlgeschlagen"
   }
 }

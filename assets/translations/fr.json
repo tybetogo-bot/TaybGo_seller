@@ -1571,6 +1571,9 @@
     "orders": "commandes",
     "empty": "Aucun rapport mensuel pour ces filtres.",
     "downloadPdf": "Télécharger le PDF",
-    "downloadFailed": "Impossible d'ouvrir le rapport PDF mensuel."
+    "downloadFailed": "Impossible d'ouvrir le rapport PDF mensuel.",
+    "statusCompleted": "Terminé",
+    "statusPending": "En cours",
+    "statusFailed": "Échoué"
   }
 }
