@@ -94,13 +94,24 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
     }
 
     // Get the target status for confirmation
-    final targetStatus = _getTargetStatus(order);
+    final targetStatus = primaryAction?.status ?? _getTargetStatus(order);
     if (targetStatus == null) return;
+
+    final currentStatusLabel = _getOrderStatusDisplayName(order, order.status);
+    final targetStatusLabel =
+        primaryAction?.normalizedValue == 'COMPLETED' && order.isPickup
+        ? 'orders.completePickup'.tr
+        : primaryAction?.normalizedValue == 'RESTAURANT_DELIVERED' &&
+              order.isPickup
+        ? 'orders.markReadyForPickup'.tr
+        : _getOrderStatusDisplayName(order, targetStatus);
 
     // Show confirmation dialog
     final confirmed = await _showStatusConfirmationDialog(
       order.status,
       targetStatus,
+      currentStatusLabel: currentStatusLabel,
+      targetStatusLabel: targetStatusLabel,
     );
     if (confirmed != true) return;
 
@@ -116,7 +127,7 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
         _showSuccessSnackBar(
           'orders.statusUpdatedTo'.tr.replaceAll(
             '{status}',
-            _getStatusDisplayName(targetStatus),
+            targetStatusLabel,
           ),
         );
       } else {
@@ -377,6 +388,18 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
     return ref.read(ordersProvider.notifier).getNextStatusForOrder(order);
   }
 
+  String _getOrderStatusDisplayName(OrderModel order, OrderStatusEnum status) {
+    if (order.isPickup) {
+      if (status == OrderStatusEnum.restaurantDelivered) {
+        return 'orders.statusDesc.ready'.tr;
+      }
+      if (status == OrderStatusEnum.delivered) {
+        return 'orders.completePickup'.tr;
+      }
+    }
+    return _getStatusDisplayName(status);
+  }
+
   String _getStatusDisplayName(OrderStatusEnum status) {
     switch (status) {
       case OrderStatusEnum.pending:
@@ -404,8 +427,10 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
 
   Future<bool?> _showStatusConfirmationDialog(
     OrderStatusEnum currentStatus,
-    OrderStatusEnum targetStatus,
-  ) {
+    OrderStatusEnum targetStatus, {
+    String? currentStatusLabel,
+    String? targetStatusLabel,
+  }) {
     return showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -438,7 +463,8 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
                           ),
                           SizedBox(height: 4.h),
                           Text(
-                            _getStatusDisplayName(currentStatus),
+                            currentStatusLabel ??
+                                _getStatusDisplayName(currentStatus),
                             style: TextStyle(
                               fontSize: 13.sp,
                               fontWeight: FontWeight.w600,
@@ -474,7 +500,8 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
                           ),
                           SizedBox(height: 4.h),
                           Text(
-                            _getStatusDisplayName(targetStatus),
+                            targetStatusLabel ??
+                                _getStatusDisplayName(targetStatus),
                             style: TextStyle(
                               fontSize: 13.sp,
                               fontWeight: FontWeight.w600,
@@ -910,15 +937,17 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
       return _ActionButtonStack(children: actionButtons);
     }
 
-    // Terminal orders only retain edit/reorder actions above.
-    if (status == OrderStatusEnum.delivered ||
-        status == OrderStatusEnum.restaurantDelivered ||
-        status == OrderStatusEnum.rejected ||
-        status == OrderStatusEnum.cancelled) {
+    final primaryAction = notifier.getPrimaryAllowedAction(order);
+
+    // Terminal orders only retain edit/reorder actions above unless the server
+    // supplies a valid forward action (e.g. PICKUP Ready -> COMPLETED).
+    if ((status == OrderStatusEnum.delivered ||
+            status == OrderStatusEnum.restaurantDelivered ||
+            status == OrderStatusEnum.rejected ||
+            status == OrderStatusEnum.cancelled) &&
+        primaryAction == null) {
       return _ActionButtonStack(children: actionButtons);
     }
-
-    final primaryAction = notifier.getPrimaryAllowedAction(order);
     final canChangeItems =
         !order.isCompleted &&
         !order.hasActiveChangeRequest &&

@@ -69,8 +69,14 @@ class OrdersState {
         case OrderStatusEnum.onTheWay:
           current.add(order);
           active.add(order);
-        case OrderStatusEnum.delivered:
         case OrderStatusEnum.restaurantDelivered:
+          if (order.isPickup || order.allowsAction('COMPLETED')) {
+            current.add(order);
+            active.add(order);
+          } else {
+            completed.add(order);
+          }
+        case OrderStatusEnum.delivered:
         case OrderStatusEnum.rejected:
         case OrderStatusEnum.cancelled:
           completed.add(order);
@@ -910,6 +916,11 @@ class OrdersNotifier extends Notifier<OrdersState> {
     final order = getOrder(orderId);
     if (order == null) return false;
 
+    final primaryAction = getPrimaryAllowedAction(order);
+    if (primaryAction != null && primaryAction.status != null) {
+      return _updateStatus(orderId, primaryAction.normalizedValue);
+    }
+
     final nextStatus = getNextStatusForOrder(order);
     if (nextStatus == null) return false;
 
@@ -1006,6 +1017,10 @@ class OrdersNotifier extends Notifier<OrdersState> {
     // from the old status-only flow.
     if (order.status == OrderStatusEnum.pending) {
       return const OrderAllowedAction(value: 'ACCEPTED');
+    }
+
+    if (order.status == OrderStatusEnum.restaurantDelivered && order.isPickup) {
+      return const OrderAllowedAction(value: 'COMPLETED');
     }
 
     final nextStatus = getNextStatusForOrder(order);

@@ -603,6 +603,15 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
         return 'orders.rejectOrder'.tr;
       case 'CANCELLED':
         return 'orders.cancelOrder'.tr;
+      case 'COMPLETED':
+        return widget.order.isPickup
+            ? 'orders.completePickup'.tr
+            : (action.label ??
+                  _getPrimaryActionLabel(OrderStatusEnum.delivered));
+      case 'RESTAURANT_DELIVERED':
+        return widget.order.isPickup
+            ? 'orders.markReadyForPickup'.tr
+            : _getPrimaryActionLabel(OrderStatusEnum.restaurantDelivered);
       default:
         return action.status == null
             ? (action.label ?? action.value)
@@ -636,9 +645,13 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
       case OrderStatusEnum.onTheWay:
         return 'orders.markOnTheWay'.tr;
       case OrderStatusEnum.delivered:
-        return 'orders.markDelivered'.tr;
+        return widget.order.isPickup
+            ? 'orders.completePickup'.tr
+            : 'orders.markDelivered'.tr;
       case OrderStatusEnum.restaurantDelivered:
-        return 'orders.markRestaurantDelivered'.tr;
+        return widget.order.isPickup
+            ? 'orders.markReadyForPickup'.tr
+            : 'orders.markRestaurantDelivered'.tr;
       default:
         return _getStatusLabel(nextStatus);
     }
@@ -794,9 +807,9 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
     final order = widget.order;
     final status = order.status;
     final statusColor = _getStatusColor(status);
-    final isTerminal = status.isTerminal;
     final nextStatus = _getNextStatus();
     final primaryAction = _getPrimaryAction();
+    final isTerminal = status.isTerminal && primaryAction == null;
     final notifier = ref.read(ordersProvider.notifier);
     final canReject = notifier.canRejectOrder(order);
     final canCancel = notifier.canCancelOrder(order);

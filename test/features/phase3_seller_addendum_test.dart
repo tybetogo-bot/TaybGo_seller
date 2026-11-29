@@ -7,12 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:teybatseller/app/shell/main_shell.dart';
 import 'package:teybatseller/core/config/constants.dart';
 import 'package:teybatseller/core/i18n/i18n.dart';
 import 'package:teybatseller/core/network/orders_api.dart';
 import 'package:teybatseller/core/network/user_api.dart';
 import 'package:teybatseller/core/providers/providers.dart';
 import 'package:teybatseller/core/services/session_lifecycle.dart';
+import 'package:teybatseller/features/auth/application/auth_state.dart';
 import 'package:teybatseller/features/menu/data/models/menu_item_model.dart';
 import 'package:teybatseller/features/monthly_exports/application/monthly_exports_notifier.dart';
 import 'package:teybatseller/features/monthly_exports/presentation/monthly_exports_screen.dart';
@@ -20,6 +22,7 @@ import 'package:teybatseller/features/orders/application/orders_notifier.dart';
 import 'package:teybatseller/features/orders/data/models/food_checkout_model.dart';
 import 'package:teybatseller/features/orders/data/models/order_model.dart';
 import 'package:teybatseller/features/orders/presentation/screens/order_details_screen.dart';
+import 'package:teybatseller/features/orders/presentation/widgets/animated_order_card.dart';
 import 'package:teybatseller/features/restaurant/application/restaurant_state.dart';
 import 'package:teybatseller/features/restaurant/data/models/restaurant_model.dart';
 
@@ -45,6 +48,27 @@ class _MockDioAdapter implements HttpClientAdapter {
   ) async {
     return handler(options, requestStream);
   }
+}
+
+class _SpyAuthNotifier extends AuthNotifier {
+  int logoutCalls = 0;
+
+  @override
+  AuthState build() => const AuthAuthenticated(phone: '+436601234567');
+
+  @override
+  Future<void> logout() async {
+    logoutCalls++;
+  }
+}
+
+class _SeededOrdersNotifier extends OrdersNotifier {
+  _SeededOrdersNotifier(this._initialOrders);
+
+  final List<OrderModel> _initialOrders;
+
+  @override
+  OrdersState build() => OrdersState(orders: _initialOrders);
 }
 
 void main() {
@@ -443,6 +467,350 @@ void main() {
         expect(find.text('-€10.00'), findsOneWidget);
         expect(find.text('€14.50'), findsOneWidget);
         expect(find.text('orders.deliverTo'.tr), findsNothing);
+      },
+    );
+
+    test(
+      'OrdersState keeps PICKUP RESTAURANT_DELIVERED active and moveToNextStatus sends COMPLETED',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+
+        final pickupReadyJson = {
+          'id': 92,
+          'created_at': '2026-11-29T10:00:00Z',
+          'order_type': 'FOOD',
+          'fulfillment_type': 'PICKUP',
+          'status': 'RESTAURANT_DELIVERED',
+          'is_paid': false,
+          'subtotal_amount': '18.00',
+          'total_amount': '18.00',
+          'seller_total_amount': '18.00',
+          'restaurant': {'id': 12, 'name': 'Vienna Biomarkt'},
+          'allowed_actions': [
+            {'value': 'COMPLETED', 'label': 'Complete pickup'},
+          ],
+          'items': const <Map<String, dynamic>>[],
+        };
+        final pickupReady = OrderModel.fromJson(pickupReadyJson);
+        final deliveryReady = OrderModel.fromJson({
+          ...pickupReadyJson,
+          'id': 93,
+          'fulfillment_type': 'DELIVERY',
+          'allowed_actions': const <Map<String, dynamic>>[],
+        });
+
+        final ordersState = OrdersState(orders: [pickupReady, deliveryReady]);
+        expect(ordersState.activeOrders.map((o) => o.id), contains('92'));
+        expect(ordersState.currentOrders.map((o) => o.id), contains('92'));
+        expect(
+          ordersState.completedOrders.map((o) => o.id),
+          isNot(contains('92')),
+        );
+        expect(ordersState.completedOrders.map((o) => o.id), contains('93'));
+
+        String? capturedStatus;
+        var currentStatus = 'RESTAURANT_DELIVERED';
+        final dio = Dio();
+        dio.httpClientAdapter = _MockDioAdapter((options, _) {
+          if (options.method == 'GET' &&
+              options.path == ApiEndpoints.sellerOrders) {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'count': 1,
+                'next': null,
+                'previous': null,
+                'results': [
+                  {...pickupReadyJson, 'status': currentStatus},
+                ],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          if (options.method == 'POST' &&
+              options.path == ApiEndpoints.sellerOrderStatus('92')) {
+            capturedStatus = (options.data as Map)['status'] as String?;
+            currentStatus = capturedStatus ?? currentStatus;
+            return ResponseBody.fromString(
+              jsonEncode({
+                ...pickupReadyJson,
+                'status': currentStatus,
+                'allowed_actions': const <Map<String, dynamic>>[],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          if (options.method == 'GET' &&
+              options.path == ApiEndpoints.sellerOrder('92')) {
+            return ResponseBody.fromString(
+              jsonEncode({
+                ...pickupReadyJson,
+                'status': currentStatus,
+                'allowed_actions': const <Map<String, dynamic>>[],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString('{}', 404);
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            dioProvider.overrideWithValue(dio),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            selectedRestaurantIdProvider.overrideWithValue('12'),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(ordersProvider);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        final loaded = container.read(ordersProvider).orders;
+        expect(loaded.map((o) => o.id), ['92']);
+
+        final primaryAction = container
+            .read(ordersProvider.notifier)
+            .getPrimaryAllowedAction(loaded.single);
+        expect(primaryAction?.normalizedValue, 'COMPLETED');
+
+        final ok = await container
+            .read(ordersProvider.notifier)
+            .moveToNextStatus('92');
+        expect(ok, isTrue);
+        expect(capturedStatus, 'COMPLETED');
+        expect(
+          container.read(ordersProvider).orders.single.status,
+          OrderStatusEnum.delivered,
+        );
+      },
+    );
+
+    testWidgets(
+      'OrderDetailsScreen shows Complete Pickup for PICKUP RESTAURANT_DELIVERED and dispatches COMPLETED',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        tester.view.physicalSize = const Size(390, 2000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final pickupReadyJson = {
+          'id': 94,
+          'created_at': '2026-11-29T10:00:00Z',
+          'order_type': 'FOOD',
+          'fulfillment_type': 'PICKUP',
+          'status': 'RESTAURANT_DELIVERED',
+          'is_paid': false,
+          'subtotal_amount': '18.00',
+          'total_amount': '18.00',
+          'seller_total_amount': '18.00',
+          'restaurant': {'id': 12, 'name': 'Vienna Biomarkt'},
+          'allowed_actions': [
+            {'value': 'COMPLETED', 'label': 'Complete pickup'},
+          ],
+          'items': const <Map<String, dynamic>>[],
+        };
+
+        String? capturedStatus;
+        var currentStatus = 'RESTAURANT_DELIVERED';
+        final dio = Dio();
+        dio.httpClientAdapter = _MockDioAdapter((options, _) {
+          if (options.method == 'GET' &&
+              options.path == ApiEndpoints.sellerOrders) {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'count': 1,
+                'next': null,
+                'previous': null,
+                'results': [
+                  {...pickupReadyJson, 'status': currentStatus},
+                ],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          if (options.method == 'POST' &&
+              options.path == ApiEndpoints.sellerOrderStatus('94')) {
+            capturedStatus = (options.data as Map)['status'] as String?;
+            currentStatus = capturedStatus ?? currentStatus;
+            return ResponseBody.fromString(
+              jsonEncode({
+                ...pickupReadyJson,
+                'status': currentStatus,
+                'allowed_actions': const <Map<String, dynamic>>[],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          if (options.method == 'GET' &&
+              options.path == ApiEndpoints.sellerOrder('94')) {
+            return ResponseBody.fromString(
+              jsonEncode({
+                ...pickupReadyJson,
+                'status': currentStatus,
+                'allowed_actions': const <Map<String, dynamic>>[],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString('{}', 404);
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              dioProvider.overrideWithValue(dio),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              selectedRestaurantIdProvider.overrideWithValue('12'),
+              selectedRestaurantProvider.overrideWithValue(
+                const RestaurantModel(
+                  id: '12',
+                  name: 'Vienna Biomarkt',
+                  storeType: 'GENERAL_MARKET',
+                ),
+              ),
+            ],
+            child: ScreenUtilInit(
+              designSize: const Size(390, 844),
+              builder: (_, _) =>
+                  const MaterialApp(home: OrderDetailsScreen(orderId: '94')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('orders.completePickup'.tr), findsOneWidget);
+        await tester.ensureVisible(find.text('orders.completePickup'.tr));
+        await tester.tap(find.text('orders.completePickup'.tr));
+        await tester.pumpAndSettle();
+
+        // Confirmation dialog should show pickup completion label rather than Delivered.
+        expect(find.text('orders.updateStatus'.tr), findsOneWidget);
+        expect(find.text('orders.completePickup'.tr), findsWidgets);
+
+        await tester.tap(find.text('orders.update'.tr));
+        await tester.pumpAndSettle();
+
+        expect(capturedStatus, 'COMPLETED');
+      },
+    );
+
+    testWidgets(
+      'AnimatedOrderCard shows Complete Pickup button for PICKUP RESTAURANT_DELIVERED',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final pickupReady = OrderModel.fromJson({
+          'id': 95,
+          'created_at': '2026-11-29T10:00:00Z',
+          'order_type': 'FOOD',
+          'fulfillment_type': 'PICKUP',
+          'status': 'RESTAURANT_DELIVERED',
+          'is_paid': false,
+          'subtotal_amount': '18.00',
+          'total_amount': '18.00',
+          'seller_total_amount': '18.00',
+          'allowed_actions': [
+            {'value': 'COMPLETED', 'label': 'Complete pickup'},
+          ],
+          'items': const <Map<String, dynamic>>[],
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              ordersProvider.overrideWith(
+                () => _SeededOrdersNotifier([pickupReady]),
+              ),
+              selectedRestaurantProvider.overrideWithValue(
+                const RestaurantModel(
+                  id: '12',
+                  name: 'Vienna Biomarkt',
+                  storeType: 'GENERAL_MARKET',
+                ),
+              ),
+            ],
+            child: ScreenUtilInit(
+              designSize: const Size(390, 844),
+              builder: (_, _) => MaterialApp(
+                home: Scaffold(
+                  body: SingleChildScrollView(
+                    child: AnimatedOrderCard(order: pickupReady, onTap: () {}),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.text('orders.completePickup'.tr), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'MandatoryEmailGateOverlay stays scrollable with keyboard open and allows Log Out',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 480);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final spyAuth = _SpyAuthNotifier();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [authProvider.overrideWith(() => spyAuth)],
+            child: ScreenUtilInit(
+              designSize: const Size(320, 480),
+              builder: (_, _) => MaterialApp(
+                home: MediaQuery(
+                  data: const MediaQueryData(
+                    size: Size(320, 480),
+                    viewInsets: EdgeInsets.only(bottom: 220),
+                  ),
+                  child: const MandatoryEmailGateOverlay(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final logoutButton = find.byKey(const Key('seller-email-gate-logout'));
+        expect(logoutButton, findsOneWidget);
+        await tester.ensureVisible(logoutButton);
+        await tester.tap(logoutButton);
+        await tester.pumpAndSettle();
+
+        expect(spyAuth.logoutCalls, 1);
       },
     );
   });

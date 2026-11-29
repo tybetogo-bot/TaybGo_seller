@@ -13,6 +13,7 @@ import '../../core/services/location_permission_service.dart';
 import '../../core/services/push_notification_service.dart';
 import '../../core/services/session_lifecycle.dart';
 import '../../core/theme/theme.dart';
+import '../../features/auth/application/auth_state.dart';
 import '../../features/notifications/application/notifications_notifier.dart';
 import '../../features/orders/application/orders_notifier.dart';
 import '../../features/orders/presentation/widgets/incoming_order_alert.dart';
@@ -259,34 +260,45 @@ class _MainShellState extends ConsumerState<MainShell>
 
     return IncomingOrderAlertHost(
       child: Stack(
-        children: [
-          shell,
-          if (needsEmail) const _MandatoryEmailGateOverlay(),
-        ],
+        children: [shell, if (needsEmail) const MandatoryEmailGateOverlay()],
       ),
     );
   }
 }
 
-class _MandatoryEmailGateOverlay extends ConsumerStatefulWidget {
-  const _MandatoryEmailGateOverlay();
+@visibleForTesting
+class MandatoryEmailGateOverlay extends ConsumerStatefulWidget {
+  const MandatoryEmailGateOverlay({super.key});
 
   @override
-  ConsumerState<_MandatoryEmailGateOverlay> createState() =>
+  ConsumerState<MandatoryEmailGateOverlay> createState() =>
       _MandatoryEmailGateOverlayState();
 }
 
 class _MandatoryEmailGateOverlayState
-    extends ConsumerState<_MandatoryEmailGateOverlay> {
+    extends ConsumerState<MandatoryEmailGateOverlay> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   bool _submitting = false;
+  bool _loggingOut = false;
   String? _errorText;
 
   @override
   void dispose() {
     _emailController.dispose();
     super.dispose();
+  }
+
+  Future<void> _logout() async {
+    if (_submitting || _loggingOut) return;
+    setState(() => _loggingOut = true);
+    try {
+      await ref.read(authProvider.notifier).logout();
+    } finally {
+      if (mounted) {
+        setState(() => _loggingOut = false);
+      }
+    }
   }
 
   Future<void> _submit() async {
@@ -319,100 +331,127 @@ class _MandatoryEmailGateOverlayState
       canPop: false,
       child: Material(
         color: Colors.black.withValues(alpha: 0.6),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: 420.w),
-            child: Card(
-              margin: EdgeInsets.symmetric(horizontal: 20.w),
-              color: isDark ? DarkColors.surface : LightColors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18.r),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(
+                top: 16.h,
+                bottom: 16.h + MediaQuery.viewInsetsOf(context).bottom,
               ),
-              child: Padding(
-                padding: EdgeInsets.all(20.w),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Icon(
-                        Icons.mark_email_unread_outlined,
-                        size: 36.w,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      SizedBox(height: 12.h),
-                      Text(
-                        'auth.emailGateTitle'.tr,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 18.sp,
-                          fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? DarkColors.textPrimary
-                              : LightColors.textPrimary,
-                        ),
-                      ),
-                      SizedBox(height: 6.h),
-                      Text(
-                        'auth.emailGateSubtitle'.tr,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13.sp,
-                          color: isDark
-                              ? DarkColors.textSecondary
-                              : LightColors.textSecondary,
-                        ),
-                      ),
-                      SizedBox(height: 16.h),
-                      TextFormField(
-                        key: const Key('seller-email-gate-input'),
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        autocorrect: false,
-                        decoration: InputDecoration(
-                          labelText: 'auth.email'.tr,
-                          border: const OutlineInputBorder(),
-                          prefixIcon: const Icon(Icons.email_outlined),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'validation.required'.tr;
-                          }
-                          final normalized = ValidationPatterns.normalizeEmail(
-                            value,
-                          );
-                          if (!ValidationPatterns.email.hasMatch(normalized)) {
-                            return 'validation.invalidEmail'.tr;
-                          }
-                          return null;
-                        },
-                      ),
-                      if (_errorText != null) ...[
-                        SizedBox(height: 8.h),
-                        Text(
-                          _errorText!,
-                          style: TextStyle(
-                            fontSize: 12.sp,
-                            color: AppColors.error,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 420.w),
+                child: Card(
+                  margin: EdgeInsets.symmetric(horizontal: 20.w),
+                  color: isDark ? DarkColors.surface : LightColors.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18.r),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(20.w),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Icon(
+                            Icons.mark_email_unread_outlined,
+                            size: 36.w,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
-                        ),
-                      ],
-                      SizedBox(height: 16.h),
-                      FilledButton(
-                        key: const Key('seller-email-gate-submit'),
-                        onPressed: _submitting ? null : _submit,
-                        child: _submitting
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text('common.save'.tr),
+                          SizedBox(height: 12.h),
+                          Text(
+                            'auth.emailGateTitle'.tr,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 18.sp,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? DarkColors.textPrimary
+                                  : LightColors.textPrimary,
+                            ),
+                          ),
+                          SizedBox(height: 6.h),
+                          Text(
+                            'auth.emailGateSubtitle'.tr,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13.sp,
+                              color: isDark
+                                  ? DarkColors.textSecondary
+                                  : LightColors.textSecondary,
+                            ),
+                          ),
+                          SizedBox(height: 16.h),
+                          TextFormField(
+                            key: const Key('seller-email-gate-input'),
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            autocorrect: false,
+                            decoration: InputDecoration(
+                              labelText: 'auth.email'.tr,
+                              border: const OutlineInputBorder(),
+                              prefixIcon: const Icon(Icons.email_outlined),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'validation.required'.tr;
+                              }
+                              final normalized =
+                                  ValidationPatterns.normalizeEmail(value);
+                              if (!ValidationPatterns.email.hasMatch(
+                                normalized,
+                              )) {
+                                return 'validation.invalidEmail'.tr;
+                              }
+                              return null;
+                            },
+                          ),
+                          if (_errorText != null) ...[
+                            SizedBox(height: 8.h),
+                            Text(
+                              _errorText!,
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ],
+                          SizedBox(height: 16.h),
+                          FilledButton(
+                            key: const Key('seller-email-gate-submit'),
+                            onPressed: (_submitting || _loggingOut)
+                                ? null
+                                : _submit,
+                            child: _submitting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text('common.save'.tr),
+                          ),
+                          SizedBox(height: 8.h),
+                          TextButton(
+                            key: const Key('seller-email-gate-logout'),
+                            onPressed: (_submitting || _loggingOut)
+                                ? null
+                                : _logout,
+                            child: _loggingOut
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text('pendingReview.logout'.tr),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
