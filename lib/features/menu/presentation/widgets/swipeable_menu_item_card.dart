@@ -634,14 +634,15 @@ class _SwipeableMenuItemCardState extends ConsumerState<SwipeableMenuItemCard>
                                           minWidth: 28,
                                           minHeight: 28,
                                         ),
-                                        onPressed: (item.stockQuantity ?? 0) <= 0
+                                        onPressed:
+                                            (item.stockQuantity == null ||
+                                                item.stockQuantity! <= 0)
                                             ? null
                                             : () => ref
                                                   .read(menuProvider.notifier)
                                                   .adjustItemStock(
                                                     item.id,
-                                                    (item.stockQuantity ?? 0) -
-                                                        1,
+                                                    item.stockQuantity! - 1,
                                                   ),
                                         icon: const Icon(
                                           Icons.remove_circle_outline,
@@ -649,13 +650,19 @@ class _SwipeableMenuItemCardState extends ConsumerState<SwipeableMenuItemCard>
                                         ),
                                       ),
                                       Text(
-                                        '${item.stockQuantity ?? 0}',
+                                        item.stockQuantity == null
+                                            ? '—'
+                                            : '${item.stockQuantity}',
                                         style: TextStyle(
                                           fontSize: 12.sp,
                                           fontWeight: FontWeight.w700,
-                                          color: item.isOutOfStock
-                                              ? AppColors.error
-                                              : primaryColor,
+                                          color: item.stockQuantity == null
+                                              ? (isDark
+                                                    ? DarkColors.textSecondary
+                                                    : LightColors.textSecondary)
+                                              : (item.isOutOfStock
+                                                    ? AppColors.error
+                                                    : primaryColor),
                                         ),
                                       ),
                                       IconButton(

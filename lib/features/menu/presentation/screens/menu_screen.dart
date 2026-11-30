@@ -24,7 +24,7 @@ class MenuScreen extends ConsumerWidget {
     final menuState = ref.watch(menuProvider);
     final categories = menuState.categories;
     final items = menuState.filteredItems;
-    final selectedRestaurant = ref.watch(selectedRestaurantProvider);
+    ref.watch(selectedRestaurantProvider);
 
     return Scaffold(
       backgroundColor: isDark ? DarkColors.background : LightColors.background,
@@ -53,6 +53,12 @@ class MenuScreen extends ConsumerWidget {
           ),
           child: RefreshIndicator(
             onRefresh: () async {
+              final restaurant = ref.read(selectedRestaurantProvider);
+              if (restaurant != null) {
+                await ref
+                    .read(restaurantProvider.notifier)
+                    .fetchRestaurantById(restaurant.id);
+              }
               await ref.read(menuProvider.notifier).refresh();
             },
             child: Column(

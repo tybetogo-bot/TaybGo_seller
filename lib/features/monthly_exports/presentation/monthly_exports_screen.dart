@@ -96,6 +96,9 @@ class MonthlyExportsScreen extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: DropdownButtonFormField<int?>(
+                              key: ValueKey(
+                                'monthly-export-year-${state.selectedYear}',
+                              ),
                               isExpanded: true,
                               initialValue: state.selectedYear,
                               decoration: InputDecoration(
@@ -127,6 +130,9 @@ class MonthlyExportsScreen extends ConsumerWidget {
                           SizedBox(width: 12.w),
                           Expanded(
                             child: DropdownButtonFormField<int?>(
+                              key: ValueKey(
+                                'monthly-export-month-${state.selectedMonth}',
+                              ),
                               isExpanded: true,
                               initialValue: state.selectedMonth,
                               decoration: InputDecoration(

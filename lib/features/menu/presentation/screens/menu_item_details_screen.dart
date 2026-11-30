@@ -219,26 +219,34 @@ class MenuItemDetailsScreen extends ConsumerWidget {
                             ),
                           ),
                           IconButton(
-                            onPressed: (item.stockQuantity ?? 0) <= 0
+                            onPressed:
+                                (item.stockQuantity == null ||
+                                    item.stockQuantity! <= 0)
                                 ? null
                                 : () => ref
                                       .read(menuProvider.notifier)
                                       .adjustItemStock(
                                         item.id,
-                                        (item.stockQuantity ?? 0) - 1,
+                                        item.stockQuantity! - 1,
                                       ),
                             icon: const Icon(Icons.remove_circle_outline),
                           ),
                           Text(
-                            '${item.stockQuantity ?? 0}',
+                            item.stockQuantity == null
+                                ? '—'
+                                : '${item.stockQuantity}',
                             style: TextStyle(
                               fontSize: 16.sp,
                               fontWeight: FontWeight.w700,
-                              color: item.isOutOfStock
-                                  ? AppColors.error
-                                  : (isDark
-                                        ? DarkColors.textPrimary
-                                        : LightColors.textPrimary),
+                              color: item.stockQuantity == null
+                                  ? (isDark
+                                        ? DarkColors.textSecondary
+                                        : LightColors.textSecondary)
+                                  : (item.isOutOfStock
+                                        ? AppColors.error
+                                        : (isDark
+                                              ? DarkColors.textPrimary
+                                              : LightColors.textPrimary)),
                             ),
                           ),
                           IconButton(

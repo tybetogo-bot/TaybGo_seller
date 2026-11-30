@@ -96,21 +96,37 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 constraints: const BoxConstraints(
                   maxWidth: Breakpoints.maxContentWidth,
                 ),
-                child: ListView(
-                  padding: EdgeInsets.all(16.w),
-                  children: [
-                    // Restaurant/User info
-                    _ProfileCard(
-                      name:
-                          effectiveRestaurant?.name ??
-                          userProfileState.profile?.name ??
-                          'profile.yourRestaurant'.tr,
-                      email:
-                          userProfileState.profile?.email ??
-                          userProfileState.profile?.phone ??
-                          '',
-                      logoUrl: effectiveRestaurant?.logoUrl,
-                      deliveryEnabled: visibleDeliveryEnabled ?? false,
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    await ref
+                        .read(restaurantProvider.notifier)
+                        .fetchRestaurants();
+                    final current = ref.read(selectedRestaurantProvider);
+                    if (current != null) {
+                      await ref
+                          .read(restaurantProvider.notifier)
+                          .fetchRestaurantById(current.id);
+                    }
+                    await ref.read(userProfileProvider.notifier).refresh();
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.all(16.w),
+                    children: [
+                      // Restaurant/User info
+                      _ProfileCard(
+                        name:
+                            effectiveRestaurant?.name ??
+                            userProfileState.profile?.name ??
+                            'profile.yourRestaurant'.tr,
+                        email:
+                            userProfileState.profile?.email ??
+                            userProfileState.profile?.phone ??
+                            '',
+                        logoUrl: effectiveRestaurant?.logoUrl,
+                        storeType: effectiveRestaurant?.storeType,
+                        minimumOrder: effectiveRestaurant?.minimumOrder,
+                        deliveryEnabled: visibleDeliveryEnabled ?? false,
                       isDark: isDark,
                       canSwitchRestaurant: hasMultipleRestaurants,
                       onRestaurantTap: hasMultipleRestaurants
@@ -246,6 +262,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                     SizedBox(height: 80.h),
                   ],
+                  ),
                 ),
               ),
             ),
@@ -390,6 +407,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       builder: (sheetContext, isDark) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          _SettingRow(
+            label: 'settings.restaurantSettings'.tr,
+            isDark: isDark,
+            onTap: () => _navigateFromSheet(
+              sheetContext,
+              parentContext,
+              Routes.restaurantSettings,
+            ),
+          ),
           _SettingRow(
             label: 'earnings.title'.tr,
             isDark: isDark,
@@ -989,6 +1015,8 @@ class _ProfileCard extends StatelessWidget {
     required this.name,
     required this.email,
     this.logoUrl,
+    this.storeType,
+    this.minimumOrder,
     required this.deliveryEnabled,
     required this.isDark,
     this.canSwitchRestaurant = false,
@@ -1001,6 +1029,8 @@ class _ProfileCard extends StatelessWidget {
   final String name;
   final String email;
   final String? logoUrl;
+  final String? storeType;
+  final double? minimumOrder;
   final bool deliveryEnabled;
   final bool isDark;
   final bool canSwitchRestaurant;
@@ -1012,6 +1042,8 @@ class _ProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primaryColor = Theme.of(context).colorScheme.primary;
+    final isGeneralMarket =
+        storeType?.trim().toUpperCase() == 'GENERAL_MARKET';
     final borderColor = isDark
         ? DarkColors.border.withValues(alpha: 0.7)
         : LightColors.border.withValues(alpha: 0.75);
@@ -1135,6 +1167,37 @@ class _ProfileCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (storeType != null) ...[
+              SizedBox(height: 10.h),
+              GestureDetector(
+                onTap: onEditProfileTap,
+                child: Wrap(
+                  spacing: 6.w,
+                  runSpacing: 6.h,
+                  children: [
+                    _ProfileStoreBadge(
+                      icon: isGeneralMarket
+                          ? Icons.local_grocery_store_outlined
+                          : Icons.storefront_outlined,
+                      label: isGeneralMarket
+                          ? 'store.typeGeneralMarket'.tr
+                          : 'store.typeRestaurant'.tr,
+                      isDark: isDark,
+                      highlight: isGeneralMarket,
+                      primaryColor: primaryColor,
+                    ),
+                    _ProfileStoreBadge(
+                      icon: Icons.shopping_bag_outlined,
+                      label:
+                          '${'coupons.minOrderPrice'.tr}: €${(minimumOrder ?? 0.0).toStringAsFixed(2)}',
+                      isDark: isDark,
+                      highlight: false,
+                      primaryColor: primaryColor,
+                    ),
+                  ],
+                ),
+              ),
+            ],
             SizedBox(height: 10.h),
             Row(
               children: [
@@ -1164,6 +1227,65 @@ class _ProfileCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ProfileStoreBadge extends StatelessWidget {
+  const _ProfileStoreBadge({
+    required this.icon,
+    required this.label,
+    required this.isDark,
+    required this.highlight,
+    required this.primaryColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool isDark;
+  final bool highlight;
+  final Color primaryColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final backgroundColor = highlight
+        ? primaryColor.withValues(alpha: 0.1)
+        : (isDark ? DarkColors.backgroundTertiary : LightColors.surface);
+    final borderColor = highlight
+        ? primaryColor.withValues(alpha: 0.28)
+        : (isDark
+              ? DarkColors.border.withValues(alpha: 0.55)
+              : LightColors.border.withValues(alpha: 0.75));
+    final foregroundColor = highlight
+        ? primaryColor
+        : (isDark ? DarkColors.textSecondary : LightColors.textSecondary);
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(8.r),
+        border: Border.all(color: borderColor, width: 0.7),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13.w, color: foregroundColor),
+          SizedBox(width: 5.w),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5.sp,
+                fontWeight: highlight ? FontWeight.w600 : FontWeight.w500,
+                color: foregroundColor,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

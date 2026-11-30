@@ -142,6 +142,7 @@ class _RestaurantSettingsScreenState
                 ),
                 SizedBox(height: 12.h),
                 DropdownButtonFormField<String>(
+                  key: ValueKey('restaurant-settings-store-type-$_storeType'),
                   isExpanded: true,
                   initialValue: _storeType,
                   decoration: InputDecoration(

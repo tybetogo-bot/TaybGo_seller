@@ -50,13 +50,16 @@ class MonthlyExportsState {
 }
 
 class MonthlyExportsNotifier extends Notifier<MonthlyExportsState> {
-  late final Dio _dio;
+  Dio get _dio => ref.read(dioProvider);
 
   @override
   MonthlyExportsState build() {
-    _dio = ref.watch(dioProvider);
-    ref.watch(selectedRestaurantIdProvider);
-    Future.microtask(() => loadExports());
+    ref.watch(dioProvider);
+    ref.watch(sessionGenerationProvider);
+    final restaurantId = ref.watch(selectedRestaurantIdProvider);
+    if (restaurantId != null && restaurantId.isNotEmpty) {
+      Future.microtask(() => loadExports());
+    }
     return const MonthlyExportsState();
   }
 

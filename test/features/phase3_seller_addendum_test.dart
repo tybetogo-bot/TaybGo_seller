@@ -23,6 +23,8 @@ import 'package:teybatseller/features/orders/data/models/food_checkout_model.dar
 import 'package:teybatseller/features/orders/data/models/order_model.dart';
 import 'package:teybatseller/features/orders/presentation/screens/order_details_screen.dart';
 import 'package:teybatseller/features/orders/presentation/widgets/animated_order_card.dart';
+import 'package:teybatseller/features/profile/application/user_profile_notifier.dart';
+import 'package:teybatseller/features/profile/presentation/screens/profile_screen.dart';
 import 'package:teybatseller/features/restaurant/application/restaurant_state.dart';
 import 'package:teybatseller/features/restaurant/data/models/restaurant_model.dart';
 
@@ -70,6 +72,45 @@ class _SeededOrdersNotifier extends OrdersNotifier {
   @override
   OrdersState build() => OrdersState(orders: _initialOrders);
 }
+
+class _SeededUserProfileNotifier extends UserProfileNotifier {
+  _SeededUserProfileNotifier(this._profile);
+
+  final UserProfile _profile;
+
+  @override
+  UserProfileState build() => UserProfileState(profile: _profile);
+}
+
+class _SeededRestaurantNotifier extends RestaurantNotifier {
+  _SeededRestaurantNotifier(this._restaurant);
+
+  final RestaurantModel _restaurant;
+
+  @override
+  RestaurantState build() => RestaurantLoaded(
+    restaurants: [_restaurant],
+    selectedRestaurant: _restaurant,
+  );
+
+  @override
+  Future<void> fetchRestaurants() async {}
+
+  @override
+  Future<void> fetchRestaurantById(String id) async {}
+}
+
+class _MutableRestaurantIdNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void setId(String? next) => state = next;
+}
+
+final _mutableRestaurantIdProvider =
+    NotifierProvider<_MutableRestaurantIdNotifier, String?>(
+      _MutableRestaurantIdNotifier.new,
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -846,6 +887,113 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(spyAuth.logoutCalls, 1);
+      },
+    );
+
+    test(
+      'MonthlyExportsNotifier rebuilds across selectedRestaurantId transitions without LateInitializationError',
+      () async {
+        final dio = Dio();
+        dio.httpClientAdapter = _MockDioAdapter((options, _) {
+          if (options.path == '/api/seller/exports/monthly/') {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'results': [
+                  {
+                    'id': 11,
+                    'restaurant': 12,
+                    'restaurant_name': 'Vienna Biomarkt',
+                    'restaurant_store_type': 'GENERAL_MARKET',
+                    'year': 2026,
+                    'month': 10,
+                    'period_label': '10.2026',
+                    'status': 'COMPLETED',
+                    'row_count': 4,
+                    'summary_json': {'wert_total': '120.00'},
+                  },
+                ],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString('{}', 404);
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            dioProvider.overrideWithValue(dio),
+            selectedRestaurantIdProvider.overrideWith(
+              (ref) => ref.watch(_mutableRestaurantIdProvider),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(monthlyExportsProvider);
+        container.read(_mutableRestaurantIdProvider.notifier).setId('12');
+        container.read(monthlyExportsProvider);
+        container.read(_mutableRestaurantIdProvider.notifier).setId(null);
+        container.read(monthlyExportsProvider);
+        container.read(_mutableRestaurantIdProvider.notifier).setId('12');
+
+        await container.read(monthlyExportsProvider.notifier).loadExports();
+        expect(container.read(monthlyExportsProvider).exports, hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'ProfileScreen renders store type and minimum order badges for selected store',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        tester.view.physicalSize = const Size(390, 2000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final userProfile = UserProfile.fromJson({
+          'id': 2,
+          'phone': '+43660123457',
+          'email': 'owner@taybgo.at',
+          'needs_email': false,
+        });
+        const market = RestaurantModel(
+          id: '12',
+          name: 'Vienna Biomarkt',
+          storeType: 'GENERAL_MARKET',
+          minimumOrder: 15.0,
+          deliveryEnabled: true,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              userProfileProvider.overrideWith(
+                () => _SeededUserProfileNotifier(userProfile),
+              ),
+              sellerProfileProvider.overrideWith((ref) async => null),
+              restaurantProvider.overrideWith(
+                () => _SeededRestaurantNotifier(market),
+              ),
+              ordersProvider.overrideWith(() => _SeededOrdersNotifier(const [])),
+            ],
+            child: ScreenUtilInit(
+              designSize: const Size(390, 844),
+              builder: (_, _) => const MaterialApp(home: ProfileScreen()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('store.typeGeneralMarket'.tr), findsOneWidget);
+        expect(
+          find.text('${'coupons.minOrderPrice'.tr}: €15.00'),
+          findsOneWidget,
+        );
       },
     );
   });

@@ -36,7 +36,7 @@ class OnboardingError extends OnboardingState {
 /// Onboarding notifier handles the full onboarding flow
 /// using the single POST /api/seller/onboarding/ endpoint.
 class OnboardingNotifier extends Notifier<OnboardingState> {
-  late final UserApi _userApi;
+  late UserApi _userApi;
 
   @override
   OnboardingState build() {

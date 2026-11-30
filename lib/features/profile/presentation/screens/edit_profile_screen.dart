@@ -45,6 +45,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   DateTime? _selectedBirthdate;
   bool _deliveryEnabled = false;
   String _storeType = 'RESTAURANT';
+  bool _hasUserEditedRestaurant = false;
+  bool _isSyncingForm = false;
 
   static const List<String> _weekdayKeys = [
     'monday',
@@ -59,7 +61,31 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   static final DateTime _referenceMonday = DateTime(2024, 1, 1);
 
   @override
+  void initState() {
+    super.initState();
+    _minOrderController.addListener(_markRestaurantEdited);
+    _restaurantNameController.addListener(_markRestaurantEdited);
+    _restaurantPhoneController.addListener(_markRestaurantEdited);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final selected = ref.read(selectedRestaurantProvider);
+      if (selected != null) {
+        ref.read(restaurantProvider.notifier).fetchRestaurantById(selected.id);
+      }
+    });
+  }
+
+  void _markRestaurantEdited() {
+    if (!_isSyncingForm) {
+      _hasUserEditedRestaurant = true;
+    }
+  }
+
+  @override
   void dispose() {
+    _minOrderController.removeListener(_markRestaurantEdited);
+    _restaurantNameController.removeListener(_markRestaurantEdited);
+    _restaurantPhoneController.removeListener(_markRestaurantEdited);
     _sellerNameController.dispose();
     _sellerPhoneController.dispose();
     _emailController.dispose();
@@ -106,6 +132,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         sellerProfile: sellerProfile,
         restaurant: selectedRestaurant,
       );
+    }
+
+    if (_isInitialized &&
+        !_hasUserEditedRestaurant &&
+        !_isSaving &&
+        selectedRestaurant != null &&
+        selectedRestaurant.id == _initializedRestaurantId) {
+      final serverStoreType =
+          selectedRestaurant.storeType.trim().toUpperCase() == 'GENERAL_MARKET'
+          ? 'GENERAL_MARKET'
+          : 'RESTAURANT';
+      final serverMinOrder = selectedRestaurant.minimumOrder.toStringAsFixed(2);
+      if (_storeType != serverStoreType ||
+          _minOrderController.text.trim() != serverMinOrder) {
+        _isSyncingForm = true;
+        _storeType = serverStoreType;
+        _minOrderController.text = serverMinOrder;
+        _isSyncingForm = false;
+      }
     }
 
     final effectiveBirthdate =
@@ -247,6 +292,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           ),
                           SizedBox(height: 14.h),
                           DropdownButtonFormField<String>(
+                            key: ValueKey(
+                              'edit-profile-store-type-$_storeType',
+                            ),
                             isExpanded: true,
                             initialValue: _storeType,
                             decoration: InputDecoration(
@@ -271,7 +319,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ],
                             onChanged: (value) {
                               if (value != null) {
-                                setState(() => _storeType = value);
+                                setState(() {
+                                  _storeType = value;
+                                  _hasUserEditedRestaurant = true;
+                                });
                               }
                             },
                           ),
@@ -291,7 +342,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             value: _deliveryEnabled,
                             isDark: isDark,
                             onChanged: (value) {
-                              setState(() => _deliveryEnabled = value);
+                              setState(() {
+                                _deliveryEnabled = value;
+                                _hasUserEditedRestaurant = true;
+                              });
                             },
                           ),
                         ],
@@ -407,24 +461,31 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     required BasicProfile? sellerProfile,
     required RestaurantModel restaurant,
   }) {
-    _sellerNameController.text = sellerProfile?.name ?? userProfile.name ?? '';
-    _sellerPhoneController.text = sellerProfile?.phone ?? userProfile.phone;
-    _emailController.text = userProfile.email ?? '';
-    _selectedBirthdate = sellerProfile?.birthdate ?? userProfile.birthdate;
-    _birthdateController.text = _selectedBirthdate != null
-        ? DateFormat('MMM d, yyyy').format(_selectedBirthdate!)
-        : '';
-    _restaurantNameController.text = restaurant.name;
-    _restaurantPhoneController.text = restaurant.phone ?? '';
-    _logoUrl = restaurant.logoUrl;
-    _deliveryEnabled = restaurant.deliveryEnabled ?? false;
-    _storeType = restaurant.storeType.trim().toUpperCase() == 'GENERAL_MARKET'
-        ? 'GENERAL_MARKET'
-        : 'RESTAURANT';
-    _minOrderController.text = restaurant.minimumOrder.toStringAsFixed(2);
-    _initializeWorkHours(restaurant);
-    _initializedRestaurantId = restaurant.id;
-    _isInitialized = true;
+    _isSyncingForm = true;
+    try {
+      _sellerNameController.text =
+          sellerProfile?.name ?? userProfile.name ?? '';
+      _sellerPhoneController.text = sellerProfile?.phone ?? userProfile.phone;
+      _emailController.text = userProfile.email ?? '';
+      _selectedBirthdate = sellerProfile?.birthdate ?? userProfile.birthdate;
+      _birthdateController.text = _selectedBirthdate != null
+          ? DateFormat('MMM d, yyyy').format(_selectedBirthdate!)
+          : '';
+      _restaurantNameController.text = restaurant.name;
+      _restaurantPhoneController.text = restaurant.phone ?? '';
+      _logoUrl = restaurant.logoUrl;
+      _deliveryEnabled = restaurant.deliveryEnabled ?? false;
+      _storeType = restaurant.storeType.trim().toUpperCase() == 'GENERAL_MARKET'
+          ? 'GENERAL_MARKET'
+          : 'RESTAURANT';
+      _minOrderController.text = restaurant.minimumOrder.toStringAsFixed(2);
+      _initializeWorkHours(restaurant);
+      _initializedRestaurantId = restaurant.id;
+      _hasUserEditedRestaurant = false;
+      _isInitialized = true;
+    } finally {
+      _isSyncingForm = false;
+    }
   }
 
   Future<void> _pickBirthdate() async {
@@ -547,6 +608,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         ref
             .read(restaurantProvider.notifier)
             .syncUpdatedRestaurant(restaurantResult.data!);
+        _hasUserEditedRestaurant = false;
       }
     }
 
