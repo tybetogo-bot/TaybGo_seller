@@ -49,7 +49,38 @@ class MonthlyExportsScreen extends ConsumerWidget {
     ref.watch(translationsLoadedProvider);
     final state = ref.watch(monthlyExportsProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
     final now = DateTime.now();
+    final readyExports = state.exports.where((e) => e.isReady).toList();
+    final totalOrders = readyExports.fold<int>(0, (sum, e) => sum + e.rowCount);
+    final totalGross = readyExports.fold<double>(
+      0.0,
+      (sum, e) => sum + e.grossTotalEur,
+    );
+    final hasActiveFilter =
+        state.selectedYear != null || state.selectedMonth != null;
+
+    InputDecoration dropdownDecoration(String label) {
+      return InputDecoration(
+        labelText: label,
+        filled: true,
+        fillColor: isDark ? DarkColors.background : LightColors.background,
+        isDense: true,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12.r),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12.r),
+          borderSide: BorderSide(
+            color: isDark ? DarkColors.border : LightColors.border,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12.r),
+          borderSide: BorderSide(color: primary, width: 1.4),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: isDark ? DarkColors.background : LightColors.background,
@@ -101,11 +132,8 @@ class MonthlyExportsScreen extends ConsumerWidget {
                               ),
                               isExpanded: true,
                               initialValue: state.selectedYear,
-                              decoration: InputDecoration(
-                                labelText: 'monthlyExports.year'.tr,
-                                border: const OutlineInputBorder(),
-                                isDense: true,
-                              ),
+                              decoration:
+                                  dropdownDecoration('monthlyExports.year'.tr),
                               items: [
                                 DropdownMenuItem<int?>(
                                   value: null,
@@ -135,11 +163,8 @@ class MonthlyExportsScreen extends ConsumerWidget {
                               ),
                               isExpanded: true,
                               initialValue: state.selectedMonth,
-                              decoration: InputDecoration(
-                                labelText: 'monthlyExports.month'.tr,
-                                border: const OutlineInputBorder(),
-                                isDense: true,
-                              ),
+                              decoration:
+                                  dropdownDecoration('monthlyExports.month'.tr),
                               items: [
                                 DropdownMenuItem<int?>(
                                   value: null,
@@ -163,9 +188,52 @@ class MonthlyExportsScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
+                      if (hasActiveFilter) ...[
+                        SizedBox(height: 10.h),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: ActionChip(
+                            avatar: const Icon(Icons.clear_rounded, size: 15),
+                            label: Text('monthlyExports.clearFilters'.tr),
+                            onPressed: () => ref
+                                .read(monthlyExportsProvider.notifier)
+                                .loadExports(
+                                  clearYear: true,
+                                  clearMonth: true,
+                                ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
+                if (readyExports.length > 1) ...[
+                  SizedBox(height: 12.h),
+                  Row(
+                    children: [
+                      _SummaryKpiTile(
+                        label: 'monthlyExports.statements'.tr,
+                        value: '${readyExports.length}',
+                        color: primary,
+                        isDark: isDark,
+                      ),
+                      SizedBox(width: 8.w),
+                      _SummaryKpiTile(
+                        label: 'monthlyExports.orders'.tr,
+                        value: '$totalOrders',
+                        color: AppColors.info,
+                        isDark: isDark,
+                      ),
+                      SizedBox(width: 8.w),
+                      _SummaryKpiTile(
+                        label: 'monthlyExports.grossTotal'.tr,
+                        value: '€${totalGross.toStringAsFixed(2)}',
+                        color: AppColors.success,
+                        isDark: isDark,
+                      ),
+                    ],
+                  ),
+                ],
                 SizedBox(height: 16.h),
                 if (state.isLoading && state.exports.isEmpty)
                   const Padding(
@@ -303,16 +371,57 @@ class _MonthlyExportCard extends StatelessWidget {
                             : LightColors.textPrimary,
                       ),
                     ),
-                    if (export.restaurantName.isNotEmpty)
-                      Text(
-                        export.restaurantName,
-                        style: TextStyle(
-                          fontSize: 12.sp,
-                          color: isDark
-                              ? DarkColors.textSecondary
-                              : LightColors.textSecondary,
-                        ),
+                    if (export.restaurantName.isNotEmpty) ...[
+                      SizedBox(height: 4.h),
+                      Wrap(
+                        spacing: 6.w,
+                        runSpacing: 4.h,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            export.restaurantName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.sp,
+                              color: isDark
+                                  ? DarkColors.textSecondary
+                                  : LightColors.textSecondary,
+                            ),
+                          ),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6.w,
+                              vertical: 2.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color: export.isGeneralMarket
+                                  ? primary.withValues(alpha: 0.1)
+                                  : (isDark
+                                        ? DarkColors.backgroundTertiary
+                                        : LightColors.background),
+                              borderRadius: BorderRadius.circular(6.r),
+                            ),
+                            child: Text(
+                              export.isGeneralMarket
+                                  ? 'store.typeGeneralMarket'.tr
+                                  : 'store.typeRestaurant'.tr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.sp,
+                                fontWeight: FontWeight.w600,
+                                color: export.isGeneralMarket
+                                    ? primary
+                                    : (isDark
+                                          ? DarkColors.textSecondary
+                                          : LightColors.textSecondary),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -335,25 +444,37 @@ class _MonthlyExportCard extends StatelessWidget {
           ),
           SizedBox(height: 12.h),
           Wrap(
-            spacing: 12.w,
+            spacing: 8.w,
             runSpacing: 6.h,
             children: [
-              Text(
-                '${export.rowCount} ${'monthlyExports.orders'.tr}',
-                style: TextStyle(
-                  fontSize: 12.sp,
-                  color: isDark
-                      ? DarkColors.textSecondary
-                      : LightColors.textSecondary,
-                ),
+              _ExportMetricChip(
+                text: '${export.rowCount} ${'monthlyExports.orders'.tr}',
+                color: isDark
+                    ? DarkColors.textSecondary
+                    : LightColors.textSecondary,
+                isDark: isDark,
               ),
-              Text(
-                '€${export.grossTotalEur.toStringAsFixed(2)}',
-                style: TextStyle(
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w600,
-                  color: primary,
+              if (export.deliveryCount > 0 || export.pickupCount > 0) ...[
+                _ExportMetricChip(
+                  text: 'monthlyExports.deliveryOrders'.trParams({
+                    'count': '${export.deliveryCount}',
+                  }),
+                  color: AppColors.info,
+                  isDark: isDark,
                 ),
+                _ExportMetricChip(
+                  text: 'monthlyExports.pickupOrders'.trParams({
+                    'count': '${export.pickupCount}',
+                  }),
+                  color: AppColors.info,
+                  isDark: isDark,
+                ),
+              ],
+              _ExportMetricChip(
+                text: '€${export.grossTotalEur.toStringAsFixed(2)}',
+                color: primary,
+                highlighted: true,
+                isDark: isDark,
               ),
             ],
           ),
@@ -369,14 +490,24 @@ class _MonthlyExportCard extends StatelessWidget {
             SizedBox(height: 12.h),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton.icon(
+              child: FilledButton.icon(
                 key: ValueKey('download-monthly-pdf-${export.id}'),
                 onPressed: isDownloading ? null : onDownload,
+                style: FilledButton.styleFrom(
+                  backgroundColor: primary,
+                  padding: EdgeInsets.symmetric(vertical: 12.h),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                ),
                 icon: isDownloading
                     ? const SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
                     : const Icon(Icons.download_rounded, size: 18),
                 label: Text('monthlyExports.downloadPdf'.tr),
@@ -384,6 +515,108 @@ class _MonthlyExportCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _SummaryKpiTile extends StatelessWidget {
+  const _SummaryKpiTile({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.isDark,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 10.h),
+        decoration: BoxDecoration(
+          color: isDark ? DarkColors.surface : LightColors.surface,
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(
+            color: (isDark ? DarkColors.border : LightColors.border).withValues(
+              alpha: 0.7,
+            ),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15.sp,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+            SizedBox(height: 2.h),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5.sp,
+                color: isDark
+                    ? DarkColors.textSecondary
+                    : LightColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExportMetricChip extends StatelessWidget {
+  const _ExportMetricChip({
+    required this.text,
+    required this.color,
+    required this.isDark,
+    this.highlighted = false,
+  });
+
+  final String text;
+  final Color color;
+  final bool isDark;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 9.w, vertical: 5.h),
+      decoration: BoxDecoration(
+        color: highlighted
+            ? color.withValues(alpha: isDark ? 0.16 : 0.1)
+            : (isDark ? DarkColors.background : LightColors.background),
+        borderRadius: BorderRadius.circular(8.r),
+        border: Border.all(
+          color: highlighted
+              ? color.withValues(alpha: 0.3)
+              : (isDark ? DarkColors.border : LightColors.border).withValues(
+                  alpha: 0.6,
+                ),
+          width: 0.7,
+        ),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11.5.sp,
+          fontWeight: highlighted ? FontWeight.w700 : FontWeight.w500,
+          color: color,
+        ),
       ),
     );
   }

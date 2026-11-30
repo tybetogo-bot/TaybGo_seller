@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../application/menu_notifier.dart';
 import '../widgets/customization_editor.dart';
 import '../widgets/ingredient_chips.dart';
+import '../widgets/stock_editor_sheet.dart';
 
 /// Screen to display detailed information about a menu item
 class MenuItemDetailsScreen extends ConsumerWidget {
@@ -186,80 +188,241 @@ class MenuItemDetailsScreen extends ConsumerWidget {
                           true ||
                       item.stockQuantity != null) ...[
                     SizedBox(height: 16.h),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 14.w,
-                        vertical: 10.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isDark ? DarkColors.surface : LightColors.surface,
-                        borderRadius: BorderRadius.circular(12.r),
-                        border: Border.all(
-                          color: isDark ? DarkColors.border : LightColors.border,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.inventory_2_outlined,
-                            size: 20.w,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          SizedBox(width: 10.w),
-                          Expanded(
-                            child: Text(
-                              'menu.stockQuantity'.tr,
-                              style: TextStyle(
-                                fontSize: 14.sp,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? DarkColors.textPrimary
-                                    : LightColors.textPrimary,
-                              ),
+                    Builder(
+                      builder: (context) {
+                        final primaryColor =
+                            Theme.of(context).colorScheme.primary;
+                        final badge = resolveStockBadgeStyle(
+                          item,
+                          isDark: isDark,
+                          primaryColor: primaryColor,
+                        );
+                        return Container(
+                          padding: EdgeInsets.all(14.w),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? DarkColors.surface
+                                : LightColors.surface,
+                            borderRadius: BorderRadius.circular(14.r),
+                            border: Border.all(
+                              color: isDark
+                                  ? DarkColors.border
+                                  : LightColors.border,
                             ),
                           ),
-                          IconButton(
-                            onPressed:
-                                (item.stockQuantity == null ||
-                                    item.stockQuantity! <= 0)
-                                ? null
-                                : () => ref
-                                      .read(menuProvider.notifier)
-                                      .adjustItemStock(
-                                        item.id,
-                                        item.stockQuantity! - 1,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.inventory_2_outlined,
+                                    size: 20.w,
+                                    color: primaryColor,
+                                  ),
+                                  SizedBox(width: 8.w),
+                                  Expanded(
+                                    child: Text(
+                                      'menu.stockQuantity'.tr,
+                                      style: TextStyle(
+                                        fontSize: 15.sp,
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark
+                                            ? DarkColors.textPrimary
+                                            : LightColors.textPrimary,
                                       ),
-                            icon: const Icon(Icons.remove_circle_outline),
-                          ),
-                          Text(
-                            item.stockQuantity == null
-                                ? '—'
-                                : '${item.stockQuantity}',
-                            style: TextStyle(
-                              fontSize: 16.sp,
-                              fontWeight: FontWeight.w700,
-                              color: item.stockQuantity == null
-                                  ? (isDark
-                                        ? DarkColors.textSecondary
-                                        : LightColors.textSecondary)
-                                  : (item.isOutOfStock
-                                        ? AppColors.error
-                                        : (isDark
-                                              ? DarkColors.textPrimary
-                                              : LightColors.textPrimary)),
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () => ref
-                                .read(menuProvider.notifier)
-                                .adjustItemStock(
-                                  item.id,
-                                  (item.stockQuantity ?? 0) + 1,
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 10.w,
+                                      vertical: 4.h,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: badge.backgroundColor,
+                                      borderRadius:
+                                          BorderRadius.circular(999.r),
+                                      border: Border.all(
+                                        color: badge.borderColor,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          badge.icon,
+                                          size: 13.w,
+                                          color: badge.color,
+                                        ),
+                                        SizedBox(width: 4.w),
+                                        Text(
+                                          badge.label,
+                                          style: TextStyle(
+                                            fontSize: 11.sp,
+                                            fontWeight: FontWeight.w600,
+                                            color: badge.color,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: 14.h),
+                              Row(
+                                children: [
+                                  IconButton.filledTonal(
+                                    onPressed:
+                                        (item.stockQuantity == null ||
+                                            item.stockQuantity! <= 0)
+                                        ? null
+                                        : () {
+                                            HapticFeedback.selectionClick();
+                                            ref
+                                                .read(menuProvider.notifier)
+                                                .adjustItemStock(
+                                                  item.id,
+                                                  item.stockQuantity! - 1,
+                                                );
+                                          },
+                                    icon: const Icon(Icons.remove_rounded),
+                                  ),
+                                  SizedBox(width: 10.w),
+                                  Expanded(
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(
+                                          12.r,
+                                        ),
+                                        onTap: () => showStockEditorSheet(
+                                          context,
+                                          ref,
+                                          item,
+                                        ),
+                                        child: Container(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: 14.w,
+                                            vertical: 10.h,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isDark
+                                                ? DarkColors.background
+                                                : LightColors.background,
+                                            borderRadius: BorderRadius.circular(
+                                              12.r,
+                                            ),
+                                            border: Border.all(
+                                              color: isDark
+                                                  ? DarkColors.border
+                                                  : LightColors.border,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                item.stockQuantity == null
+                                                    ? '—'
+                                                    : '${item.stockQuantity}',
+                                                style: TextStyle(
+                                                  fontSize: 20.sp,
+                                                  fontWeight: FontWeight.w700,
+                                                  color:
+                                                      item.stockQuantity == null
+                                                      ? (isDark
+                                                            ? DarkColors
+                                                                  .textSecondary
+                                                            : LightColors
+                                                                  .textSecondary)
+                                                      : (item.isOutOfStock
+                                                            ? AppColors.error
+                                                            : (isDark
+                                                                  ? DarkColors
+                                                                        .textPrimary
+                                                                  : LightColors
+                                                                        .textPrimary)),
+                                                ),
+                                              ),
+                                              SizedBox(width: 6.w),
+                                              Icon(
+                                                Icons.edit_outlined,
+                                                size: 15.w,
+                                                color: isDark
+                                                    ? DarkColors.textTertiary
+                                                    : LightColors.textTertiary,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(width: 10.w),
+                                  IconButton.filledTonal(
+                                    onPressed: () {
+                                      HapticFeedback.selectionClick();
+                                      ref
+                                          .read(menuProvider.notifier)
+                                          .adjustItemStock(
+                                            item.id,
+                                            (item.stockQuantity ?? 0) + 1,
+                                          );
+                                    },
+                                    icon: const Icon(Icons.add_rounded),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: 12.h),
+                              Wrap(
+                                spacing: 8.w,
+                                runSpacing: 6.h,
+                                children: [
+                                  for (final delta in const [5, 10, 25])
+                                    ActionChip(
+                                      label: Text('+$delta'),
+                                      onPressed: () => ref
+                                          .read(menuProvider.notifier)
+                                          .adjustItemStock(
+                                            item.id,
+                                            (item.stockQuantity ?? 0) + delta,
+                                          ),
+                                    ),
+                                  ActionChip(
+                                    label: Text(
+                                      'menu.markOutOfStock'.tr,
+                                      style: TextStyle(color: AppColors.error),
+                                    ),
+                                    onPressed: () => ref
+                                        .read(menuProvider.notifier)
+                                        .adjustItemStock(item.id, 0),
+                                  ),
+                                  if (item.stockQuantity != null)
+                                    ActionChip(
+                                      label: Text('menu.setUnlimited'.tr),
+                                      onPressed: () => ref
+                                          .read(menuProvider.notifier)
+                                          .adjustItemStock(item.id, null),
+                                    ),
+                                ],
+                              ),
+                              SizedBox(height: 8.h),
+                              Text(
+                                item.stockQuantity == null
+                                    ? 'menu.stockUntrackedNote'.tr
+                                    : 'menu.stockAutoDeductNote'.tr,
+                                style: TextStyle(
+                                  fontSize: 11.5.sp,
+                                  color: isDark
+                                      ? DarkColors.textSecondary
+                                      : LightColors.textSecondary,
                                 ),
-                            icon: const Icon(Icons.add_circle_outline),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                   ],
                   SizedBox(height: 20.h),

@@ -11,6 +11,7 @@ import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../application/menu_notifier.dart';
 import '../../data/models/menu_item_model.dart';
 import '../utils/menu_delete_error.dart';
+import 'stock_editor_sheet.dart';
 
 /// Swipeable menu item card with clean design
 /// - Swipe left: Toggle availability (activate/deactivate)
@@ -382,6 +383,16 @@ class _SwipeableMenuItemCardState extends ConsumerState<SwipeableMenuItemCard>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).colorScheme.primary;
     final item = widget.item;
+    final isGeneralMarket =
+        ref.watch(selectedRestaurantProvider)?.isGeneralMarket == true;
+    final showStockControls = isGeneralMarket || item.stockQuantity != null;
+    final stockBadge = showStockControls
+        ? resolveStockBadgeStyle(
+            item,
+            isDark: isDark,
+            primaryColor: primaryColor,
+          )
+        : null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -433,271 +444,352 @@ class _SwipeableMenuItemCardState extends ConsumerState<SwipeableMenuItemCard>
                           width: item.isAvailable ? 0.5 : 1,
                         ),
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Image
-                          Container(
-                            width: 56.w,
-                            height: 56.w,
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? DarkColors.background
-                                  : LightColors.background,
-                              borderRadius: BorderRadius.circular(10.r),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10.r),
-                              child:
-                                  item.imageUrl != null &&
-                                      item.imageUrl!.isNotEmpty
-                                  ? Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        CachedNetworkImage(
-                                          imageUrl: item.imageUrl!,
-                                          fit: BoxFit.cover,
-                                          placeholder: (context, url) => Container(
-                                            color: isDark
-                                                ? DarkColors.background
-                                                : LightColors.background,
-                                            child: Center(
-                                              child: SizedBox(
-                                                width: 20.w,
-                                                height: 20.w,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                      strokeWidth: 2,
-                                                      color: isDark
-                                                          ? DarkColors
-                                                                .textTertiary
-                                                          : LightColors
-                                                                .textTertiary,
+                          Row(
+                            children: [
+                              // Image
+                              Container(
+                                width: 56.w,
+                                height: 56.w,
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? DarkColors.background
+                                      : LightColors.background,
+                                  borderRadius: BorderRadius.circular(10.r),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10.r),
+                                  child:
+                                      item.imageUrl != null &&
+                                          item.imageUrl!.isNotEmpty
+                                      ? Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            CachedNetworkImage(
+                                              imageUrl: item.imageUrl!,
+                                              fit: BoxFit.cover,
+                                              placeholder: (context, url) =>
+                                                  Container(
+                                                    color: isDark
+                                                        ? DarkColors.background
+                                                        : LightColors
+                                                              .background,
+                                                    child: Center(
+                                                      child: SizedBox(
+                                                        width: 20.w,
+                                                        height: 20.w,
+                                                        child: CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                          color: isDark
+                                                              ? DarkColors
+                                                                    .textTertiary
+                                                              : LightColors
+                                                                    .textTertiary,
+                                                        ),
+                                                      ),
                                                     ),
+                                                  ),
+                                              errorWidget:
+                                                  (context, url, error) => Icon(
+                                                    isGeneralMarket
+                                                        ? Icons
+                                                              .inventory_2_outlined
+                                                        : Icons.restaurant,
+                                                    color: isDark
+                                                        ? DarkColors
+                                                              .textSecondary
+                                                        : LightColors
+                                                              .textSecondary,
+                                                    size: 24.w,
+                                                  ),
+                                            ),
+                                            if (!item.isAvailable)
+                                              Container(
+                                                color: Colors.black.withValues(
+                                                  alpha: 0.5,
+                                                ),
+                                                child: Center(
+                                                  child: Icon(
+                                                    Icons.block_rounded,
+                                                    color: Colors.white,
+                                                    size: 24.w,
+                                                  ),
+                                                ),
                                               ),
+                                          ],
+                                        )
+                                      : Icon(
+                                          isGeneralMarket
+                                              ? Icons.inventory_2_outlined
+                                              : Icons.restaurant,
+                                          color: isDark
+                                              ? DarkColors.textSecondary
+                                              : LightColors.textSecondary,
+                                          size: 24.w,
+                                        ),
+                                ),
+                              ),
+                              SizedBox(width: 12.w),
+
+                              // Name and price
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            item.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 15.sp,
+                                              fontWeight: FontWeight.w600,
+                                              color: item.isAvailable
+                                                  ? (isDark
+                                                        ? DarkColors.textPrimary
+                                                        : LightColors
+                                                              .textPrimary)
+                                                  : (isDark
+                                                        ? DarkColors
+                                                              .textTertiary
+                                                        : LightColors
+                                                              .textTertiary),
                                             ),
                                           ),
-                                          errorWidget: (context, url, error) =>
-                                              Icon(
-                                                Icons.restaurant,
-                                                color: isDark
-                                                    ? DarkColors.textSecondary
-                                                    : LightColors.textSecondary,
-                                                size: 24.w,
-                                              ),
                                         ),
                                         if (!item.isAvailable)
                                           Container(
-                                            color: Colors.black.withValues(
-                                              alpha: 0.5,
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: 6.w,
+                                              vertical: 2.h,
                                             ),
-                                            child: Center(
-                                              child: Icon(
-                                                Icons.block_rounded,
-                                                color: Colors.white,
-                                                size: 24.w,
+                                            decoration: BoxDecoration(
+                                              color: AppColors.warning
+                                                  .withValues(alpha: 0.15),
+                                              borderRadius:
+                                                  BorderRadius.circular(4.r),
+                                            ),
+                                            child: Text(
+                                              'menu.unavailable'.tr,
+                                              style: TextStyle(
+                                                fontSize: 10.sp,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.warning,
                                               ),
                                             ),
                                           ),
                                       ],
-                                    )
-                                  : Icon(
-                                      Icons.restaurant,
-                                      color: isDark
-                                          ? DarkColors.textSecondary
-                                          : LightColors.textSecondary,
-                                      size: 24.w,
                                     ),
-                            ),
-                          ),
-                          SizedBox(width: 12.w),
-
-                          // Name and price
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        item.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 15.sp,
-                                          fontWeight: FontWeight.w600,
-                                          color: item.isAvailable
-                                              ? (isDark
-                                                    ? DarkColors.textPrimary
-                                                    : LightColors.textPrimary)
-                                              : (isDark
-                                                    ? DarkColors.textTertiary
-                                                    : LightColors.textTertiary),
+                                    SizedBox(height: 4.h),
+                                    Row(
+                                      children: [
+                                        Text(
+                                          '€${item.price.toStringAsFixed(2)}',
+                                          style: TextStyle(
+                                            fontSize: 14.sp,
+                                            color: item.isAvailable
+                                                ? primaryColor
+                                                : primaryColor.withValues(
+                                                    alpha: 0.5,
+                                                  ),
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
-                                      ),
+                                        if (item.preparationTime > 0) ...[
+                                          SizedBox(width: 8.w),
+                                          Icon(
+                                            Icons.access_time_rounded,
+                                            size: 12.w,
+                                            color: isDark
+                                                ? DarkColors.textTertiary
+                                                : LightColors.textTertiary,
+                                          ),
+                                          SizedBox(width: 2.w),
+                                          Text(
+                                            '${item.preparationTime}m',
+                                            style: TextStyle(
+                                              fontSize: 11.sp,
+                                              color: isDark
+                                                  ? DarkColors.textTertiary
+                                                  : LightColors.textTertiary,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
-                                    if (!item.isAvailable)
-                                      Container(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: 6.w,
-                                          vertical: 2.h,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.warning.withValues(
-                                            alpha: 0.15,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            4.r,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'menu.unavailable'.tr,
-                                          style: TextStyle(
-                                            fontSize: 10.sp,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.warning,
-                                          ),
-                                        ),
-                                      ),
-                                    if (item.isOutOfStock) ...[
-                                      SizedBox(width: 4.w),
-                                      Container(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: 6.w,
-                                          vertical: 2.h,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.error.withValues(
-                                            alpha: 0.14,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            4.r,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'menu.outOfStock'.tr,
-                                          style: TextStyle(
-                                            fontSize: 10.sp,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.error,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
                                   ],
                                 ),
-                                SizedBox(height: 4.h),
-                                Row(
-                                  children: [
-                                    Text(
-                                      '€${item.price.toStringAsFixed(2)}',
-                                      style: TextStyle(
-                                        fontSize: 14.sp,
-                                        color: item.isAvailable
-                                            ? primaryColor
-                                            : primaryColor.withValues(
-                                                alpha: 0.5,
-                                              ),
-                                        fontWeight: FontWeight.w600,
+                              ),
+
+                              // Arrow indicator
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: isDark
+                                    ? DarkColors.textTertiary
+                                    : LightColors.textTertiary,
+                                size: 20.w,
+                              ),
+                            ],
+                          ),
+                          if (showStockControls && stockBadge != null) ...[
+                            SizedBox(height: 10.h),
+                            Divider(
+                              height: 1,
+                              thickness: 0.6,
+                              color:
+                                  (isDark ? DarkColors.border : LightColors.border)
+                                      .withValues(alpha: 0.7),
+                            ),
+                            SizedBox(height: 8.h),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 8.w,
+                                      vertical: 4.h,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: stockBadge.backgroundColor,
+                                      borderRadius: BorderRadius.circular(8.r),
+                                      border: Border.all(
+                                        color: stockBadge.borderColor,
+                                        width: 0.7,
                                       ),
                                     ),
-                                    if (item.preparationTime > 0) ...[
-                                      SizedBox(width: 8.w),
-                                      Icon(
-                                        Icons.access_time_rounded,
-                                        size: 12.w,
-                                        color: isDark
-                                            ? DarkColors.textTertiary
-                                            : LightColors.textTertiary,
-                                      ),
-                                      SizedBox(width: 2.w),
-                                      Text(
-                                        '${item.preparationTime}m',
-                                        style: TextStyle(
-                                          fontSize: 11.sp,
-                                          color: isDark
-                                              ? DarkColors.textTertiary
-                                              : LightColors.textTertiary,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          stockBadge.icon,
+                                          size: 13.w,
+                                          color: stockBadge.color,
                                         ),
-                                      ),
-                                    ],
-                                    if (ref
-                                                .watch(selectedRestaurantProvider)
-                                                ?.isGeneralMarket ==
-                                            true ||
-                                        item.stockQuantity != null) ...[
-                                      const Spacer(),
+                                        SizedBox(width: 5.w),
+                                        Flexible(
+                                          child: Text(
+                                            stockBadge.label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11.sp,
+                                              fontWeight: FontWeight.w600,
+                                              color: stockBadge.color,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 8.w),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? DarkColors.background
+                                        : LightColors.background,
+                                    borderRadius: BorderRadius.circular(10.r),
+                                    border: Border.all(
+                                      color:
+                                          (isDark
+                                                  ? DarkColors.border
+                                                  : LightColors.border)
+                                              .withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
                                       IconButton(
                                         visualDensity: VisualDensity.compact,
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(
-                                          minWidth: 28,
-                                          minHeight: 28,
+                                          minWidth: 30,
+                                          minHeight: 30,
                                         ),
                                         onPressed:
                                             (item.stockQuantity == null ||
                                                 item.stockQuantity! <= 0)
                                             ? null
-                                            : () => ref
-                                                  .read(menuProvider.notifier)
-                                                  .adjustItemStock(
-                                                    item.id,
-                                                    item.stockQuantity! - 1,
-                                                  ),
+                                            : () {
+                                                HapticFeedback.selectionClick();
+                                                ref
+                                                    .read(menuProvider.notifier)
+                                                    .adjustItemStock(
+                                                      item.id,
+                                                      item.stockQuantity! - 1,
+                                                    );
+                                              },
                                         icon: const Icon(
-                                          Icons.remove_circle_outline,
-                                          size: 18,
+                                          Icons.remove_rounded,
+                                          size: 16,
                                         ),
                                       ),
-                                      Text(
-                                        item.stockQuantity == null
-                                            ? '—'
-                                            : '${item.stockQuantity}',
-                                        style: TextStyle(
-                                          fontSize: 12.sp,
-                                          fontWeight: FontWeight.w700,
-                                          color: item.stockQuantity == null
-                                              ? (isDark
-                                                    ? DarkColors.textSecondary
-                                                    : LightColors.textSecondary)
-                                              : (item.isOutOfStock
-                                                    ? AppColors.error
-                                                    : primaryColor),
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(
+                                          6.r,
+                                        ),
+                                        onTap: () => showStockEditorSheet(
+                                          context,
+                                          ref,
+                                          item,
+                                        ),
+                                        child: Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: 8.w,
+                                            vertical: 4.h,
+                                          ),
+                                          child: Text(
+                                            item.stockQuantity == null
+                                                ? '—'
+                                                : '${item.stockQuantity}',
+                                            style: TextStyle(
+                                              fontSize: 12.5.sp,
+                                              fontWeight: FontWeight.w700,
+                                              color: item.stockQuantity == null
+                                                  ? (isDark
+                                                        ? DarkColors
+                                                              .textSecondary
+                                                        : LightColors
+                                                              .textSecondary)
+                                                  : (item.isOutOfStock
+                                                        ? AppColors.error
+                                                        : primaryColor),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                       IconButton(
                                         visualDensity: VisualDensity.compact,
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(
-                                          minWidth: 28,
-                                          minHeight: 28,
+                                          minWidth: 30,
+                                          minHeight: 30,
                                         ),
-                                        onPressed: () => ref
-                                            .read(menuProvider.notifier)
-                                            .adjustItemStock(
-                                              item.id,
-                                              (item.stockQuantity ?? 0) + 1,
-                                            ),
+                                        onPressed: () {
+                                          HapticFeedback.selectionClick();
+                                          ref
+                                              .read(menuProvider.notifier)
+                                              .adjustItemStock(
+                                                item.id,
+                                                (item.stockQuantity ?? 0) + 1,
+                                              );
+                                        },
                                         icon: const Icon(
-                                          Icons.add_circle_outline,
-                                          size: 18,
+                                          Icons.add_rounded,
+                                          size: 16,
                                         ),
                                       ),
                                     ],
-                                  ],
+                                  ),
                                 ),
                               ],
                             ),
-                          ),
-
-                          // Arrow indicator
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: isDark
-                                ? DarkColors.textTertiary
-                                : LightColors.textTertiary,
-                            size: 20.w,
-                          ),
+                          ],
                         ],
                       ),
                     ),

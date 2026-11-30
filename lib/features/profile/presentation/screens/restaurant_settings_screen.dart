@@ -9,6 +9,7 @@ import '../../../../core/theme/theme.dart';
 import '../../../menu/presentation/widgets/image_picker_widget.dart';
 import '../../../restaurant/application/restaurant_state.dart';
 import '../../../restaurant/data/models/restaurant_model.dart';
+import '../widgets/store_type_selector.dart';
 
 /// Restaurant settings screen
 class RestaurantSettingsScreen extends ConsumerStatefulWidget {
@@ -141,39 +142,29 @@ class _RestaurantSettingsScreenState
                   keyboardType: TextInputType.phone,
                 ),
                 SizedBox(height: 12.h),
-                DropdownButtonFormField<String>(
-                  key: ValueKey('restaurant-settings-store-type-$_storeType'),
-                  isExpanded: true,
-                  initialValue: _storeType,
-                  decoration: InputDecoration(
-                    labelText: 'store.storeType'.tr,
-                    filled: true,
-                    fillColor: isDark ? DarkColors.surface : LightColors.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                    ),
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: 'RESTAURANT',
-                      child: Text('store.typeRestaurant'.tr),
-                    ),
-                    DropdownMenuItem(
-                      value: 'GENERAL_MARKET',
-                      child: Text('store.typeGeneralMarket'.tr),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setState(() => _storeType = value);
-                  },
+                StoreTypeSelector(
+                  value: _storeType,
+                  isDark: isDark,
+                  onChanged: (value) => setState(() => _storeType = value),
                 ),
-                SizedBox(height: 12.h),
+                SizedBox(height: 14.h),
                 _buildTextField(
                   'store.minOrderAmount'.tr,
                   _minOrderController,
                   isDark,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
+                  ),
+                  prefixText: '€ ',
+                ),
+                SizedBox(height: 6.h),
+                Text(
+                  'store.minOrderHelper'.tr,
+                  style: TextStyle(
+                    fontSize: 11.5.sp,
+                    color: isDark
+                        ? DarkColors.textSecondary
+                        : LightColors.textSecondary,
                   ),
                 ),
                 SizedBox(height: 12.h),
@@ -681,6 +672,7 @@ class _RestaurantSettingsScreenState
     bool isDark, {
     TextInputType? keyboardType,
     int maxLines = 1,
+    String? prefixText,
   }) {
     return TextField(
       controller: controller,
@@ -691,6 +683,7 @@ class _RestaurantSettingsScreenState
       maxLines: maxLines,
       decoration: InputDecoration(
         labelText: label,
+        prefixText: prefixText,
         filled: true,
         fillColor: isDark ? DarkColors.surface : LightColors.surface,
         border: OutlineInputBorder(

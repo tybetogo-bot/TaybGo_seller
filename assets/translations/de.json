@@ -137,7 +137,8 @@
     "home": "Startseite",
     "orders": "Bestellungen",
     "menu": "Speisekarte",
-    "profile": "Profil"
+    "profile": "Profil",
+    "catalog": "Sortiment"
   },
   "orders": {
     "title": "Bestellungen",
@@ -492,7 +493,18 @@
     "attachments": "Kundenanhänge",
     "paidViaGiftCard": "Per Gutschein bezahlt",
     "cardDue": "Kartenzahlung fällig",
-    "cashDue": "Barzahlung fällig"
+    "cashDue": "Barzahlung fällig",
+    "pickupCounterNote": "Kunde holt diese Bestellung im Geschäft ab — kein Fahrer erforderlich.",
+    "pickupLocation": "Abholort",
+    "filterPickup": "Abholung",
+    "filterAttachments": "Anhänge",
+    "attachmentsCount": "{count} Anhänge",
+    "attachmentSingle": "1 Anhang",
+    "attachmentImageHint": "Bild · Zum Vergrößern tippen",
+    "attachmentPdfHint": "PDF-Dokument · Zum Öffnen tippen",
+    "changeRequestPendingShort": "Freigabe ausstehend",
+    "proposedTotal": "Vorgeschlagener Betrag",
+    "giftCardAppliedShort": "Gutschein"
   },
   "address": {
     "search": "Adresse suchen...",
@@ -587,7 +599,29 @@
     "viewItem": "Artikel anzeigen",
     "swipeToDelete": "Zum Löschen wischen",
     "stockQuantity": "Lagerbestand",
-    "outOfStock": "Nicht vorrätig (0)"
+    "outOfStock": "Nicht vorrätig (0)",
+    "catalogTitle": "Produkte & Bestand",
+    "addProduct": "Produkt hinzufügen",
+    "editProduct": "Produkt bearbeiten",
+    "searchHint": "Produkte oder Zutaten suchen...",
+    "stockAll": "Alle",
+    "stockInStock": "Auf Lager",
+    "stockLowStock": "Niedriger Bestand",
+    "stockOutOfStockShort": "Ausverkauft",
+    "stockUnlimited": "Unbegrenzt",
+    "stockLeft": "Noch {count}",
+    "inventoryHealth": "Bestandsübersicht",
+    "trackStock": "Bestand verfolgen",
+    "trackStockHelper": "Bestand wird bei Bestellungen automatisch abgezogen. Bei 0 als Ausverkauft markiert.",
+    "editStockTitle": "Bestand aktualisieren",
+    "setUnlimited": "Unbegrenzt setzen",
+    "markOutOfStock": "Auf 0 setzen",
+    "updateStock": "Bestand speichern",
+    "stockUntrackedNote": "Nicht verfolgt — unbegrenzt verfügbar",
+    "stockAutoDeductNote": "Wird bei Kundenbestellungen automatisch abgezogen. Bei 0 für Kunden ausverkauft.",
+    "clearFilters": "Filter zurücksetzen",
+    "packingTimeOptional": "Pack- / Vorbereitungszeit",
+    "ingredientsOptional": "Zutaten / Details (Optional)"
   },
   "coupons": {
     "title": "Gutscheine",
@@ -1561,7 +1595,11 @@
     "storeType": "Geschäftstyp",
     "typeRestaurant": "Restaurant",
     "typeGeneralMarket": "Supermarkt / General Market",
-    "minOrderAmount": "Mindestbestellwert (nur Artikelzwischensumme)"
+    "minOrderAmount": "Mindestbestellwert (nur Artikelzwischensumme)",
+    "restaurantDesc": "Speisekarte, Zubereitungszeit & Lieferung",
+    "generalMarketDesc": "Warenbestand, Einkaufslisten & Abholung",
+    "minOrderHelper": "Erforderlicher Mindestwarenwert an der Kasse. 0.00 für kein Minimum.",
+    "storeSettings": "Geschäftseinstellungen"
   },
   "monthlyExports": {
     "title": "Monatsberichte (PDF)",
@@ -1574,6 +1612,11 @@
     "downloadFailed": "Monatsbericht-PDF konnte nicht geöffnet werden.",
     "statusCompleted": "Abgeschlossen",
     "statusPending": "Ausstehend",
-    "statusFailed": "Fehlgeschlagen"
+    "statusFailed": "Fehlgeschlagen",
+    "statements": "Berichte",
+    "grossTotal": "Bruttosumme",
+    "deliveryOrders": "{count} Lieferung",
+    "pickupOrders": "{count} Abholung",
+    "clearFilters": "Zurücksetzen"
   }
 }

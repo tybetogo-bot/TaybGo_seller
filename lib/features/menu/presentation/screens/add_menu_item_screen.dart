@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
@@ -38,6 +39,7 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
 
   String? _selectedCategoryId;
   bool _isAvailable = true;
+  bool _trackStock = false;
   bool _isLoading = false;
   bool _isUploadingImage = false;
   List<String> _ingredients = [];
@@ -80,6 +82,7 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
           _priceController.text = item.price.toStringAsFixed(2);
           _prepTimeController.text = item.preparationTime.toString();
           _stockController.text = item.stockQuantity?.toString() ?? '';
+          _trackStock = item.stockQuantity != null;
           _selectedCategoryId = item.categoryId;
           _isAvailable = item.isAvailable;
           _ingredients = List.from(item.ingredients);
@@ -109,6 +112,8 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final menuState = ref.watch(menuProvider);
     final categories = menuState.categories;
+    final isGeneralMarket =
+        ref.watch(selectedRestaurantProvider)?.isGeneralMarket == true;
 
     // Set default category if not selected
     if (_selectedCategoryId == null && categories.isNotEmpty) {
@@ -121,7 +126,11 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
             ? DarkColors.background
             : LightColors.background,
         appBar: AppBar(
-          title: Text(_isEditing ? 'menu.editItem'.tr : 'menu.addItem'.tr),
+          title: Text(
+            isGeneralMarket
+                ? (_isEditing ? 'menu.editProduct'.tr : 'menu.addProduct'.tr)
+                : (_isEditing ? 'menu.editItem'.tr : 'menu.addItem'.tr),
+          ),
           backgroundColor: isDark
               ? DarkColors.background
               : LightColors.background,
@@ -237,7 +246,9 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
                             controller: _prepTimeController,
                             keyboardType: TextInputType.number,
                             decoration: _inputDecoration(
-                              'menu.preparationTime'.tr,
+                              isGeneralMarket
+                                  ? 'menu.packingTimeOptional'.tr
+                                  : 'menu.preparationTime'.tr,
                               isDark,
                               suffix: ' min',
                             ),
@@ -267,26 +278,117 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
                       }
                     },
                   ),
-                  if (ref.watch(selectedRestaurantProvider)?.isGeneralMarket ==
-                          true ||
-                      _stockController.text.trim().isNotEmpty) ...[
+                  if (isGeneralMarket || _trackStock) ...[
                     SizedBox(height: 16.h),
-                    TextFormField(
-                      controller: _stockController,
-                      keyboardType: TextInputType.number,
-                      decoration: _inputDecoration(
-                        'menu.stockQuantity'.tr,
-                        isDark,
+                    Container(
+                      padding: EdgeInsets.all(14.w),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? DarkColors.surface
+                            : LightColors.surface,
+                        borderRadius: BorderRadius.circular(14.r),
+                        border: Border.all(
+                          color: isDark
+                              ? DarkColors.border
+                              : LightColors.border,
+                        ),
                       ),
-                      validator: (value) {
-                        final text = (value ?? '').trim();
-                        if (text.isEmpty) return null;
-                        final parsed = int.tryParse(text);
-                        if (parsed == null || parsed < 0) {
-                          return 'validation.invalidQuantity'.tr;
-                        }
-                        return null;
-                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.inventory_2_outlined,
+                                size: 20.w,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              SizedBox(width: 10.w),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'menu.trackStock'.tr,
+                                      style: TextStyle(
+                                        fontSize: 15.sp,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? DarkColors.textPrimary
+                                            : LightColors.textPrimary,
+                                      ),
+                                    ),
+                                    SizedBox(height: 2.h),
+                                    Text(
+                                      'menu.trackStockHelper'.tr,
+                                      style: TextStyle(
+                                        fontSize: 11.5.sp,
+                                        color: isDark
+                                            ? DarkColors.textSecondary
+                                            : LightColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Switch.adaptive(
+                                value: _trackStock,
+                                activeThumbColor:
+                                    Theme.of(context).colorScheme.primary,
+                                onChanged: (value) {
+                                  setState(() {
+                                    _trackStock = value;
+                                    if (!value) {
+                                      _stockController.clear();
+                                    }
+                                  });
+                                  if (_initialDataLoaded) markAsChanged();
+                                },
+                              ),
+                            ],
+                          ),
+                          if (_trackStock) ...[
+                            SizedBox(height: 14.h),
+                            TextFormField(
+                              controller: _stockController,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              decoration: _inputDecoration(
+                                'menu.stockQuantity'.tr,
+                                isDark,
+                              ),
+                              validator: (value) {
+                                if (!_trackStock) return null;
+                                final text = (value ?? '').trim();
+                                final parsed = int.tryParse(text);
+                                if (parsed == null || parsed < 0) {
+                                  return 'validation.invalidQuantity'.tr;
+                                }
+                                return null;
+                              },
+                            ),
+                            SizedBox(height: 10.h),
+                            Wrap(
+                              spacing: 8.w,
+                              runSpacing: 6.h,
+                              children: [
+                                for (final preset in const [0, 10, 25, 50, 100])
+                                  ActionChip(
+                                    label: Text('$preset'),
+                                    onPressed: () {
+                                      setState(() {
+                                        _stockController.text = '$preset';
+                                      });
+                                      if (_initialDataLoaded) markAsChanged();
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ],
                   SizedBox(height: 24.h),
@@ -296,13 +398,57 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
                   SizedBox(height: 24.h),
 
                   // Ingredients section
-                  IngredientChips(
-                    ingredients: _ingredients,
-                    onChanged: (ingredients) {
-                      setState(() => _ingredients = ingredients);
-                      if (_initialDataLoaded) markAsChanged();
-                    },
-                  ),
+                  if (isGeneralMarket)
+                    Theme(
+                      data: Theme.of(context).copyWith(
+                        dividerColor: Colors.transparent,
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? DarkColors.surface
+                              : LightColors.surface,
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                        child: ExpansionTile(
+                          initiallyExpanded: _ingredients.isNotEmpty,
+                          tilePadding: EdgeInsets.symmetric(horizontal: 14.w),
+                          childrenPadding: EdgeInsets.fromLTRB(
+                            14.w,
+                            0,
+                            14.w,
+                            14.h,
+                          ),
+                          title: Text(
+                            'menu.ingredientsOptional'.tr,
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? DarkColors.textPrimary
+                                  : LightColors.textPrimary,
+                            ),
+                          ),
+                          children: [
+                            IngredientChips(
+                              ingredients: _ingredients,
+                              onChanged: (ingredients) {
+                                setState(() => _ingredients = ingredients);
+                                if (_initialDataLoaded) markAsChanged();
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    IngredientChips(
+                      ingredients: _ingredients,
+                      onChanged: (ingredients) {
+                        setState(() => _ingredients = ingredients);
+                        if (_initialDataLoaded) markAsChanged();
+                      },
+                    ),
                   SizedBox(height: 32.h),
 
                   // TODO: Customizations section - hidden for now
@@ -336,7 +482,11 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
                               ),
                             )
                           : Text(
-                              _isEditing ? 'common.save'.tr : 'menu.addItem'.tr,
+                              _isEditing
+                                  ? 'common.save'.tr
+                                  : (isGeneralMarket
+                                        ? 'menu.addProduct'.tr
+                                        : 'menu.addItem'.tr),
                               style: TextStyle(
                                 fontSize: 16.sp,
                                 color: Colors.white,
@@ -483,9 +633,9 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
       ingredients: _ingredients,
       customizations: _customizations,
       isAvailable: _isAvailable,
-      stockQuantity: _stockController.text.trim().isEmpty
-          ? null
-          : int.tryParse(_stockController.text.trim()),
+      stockQuantity: _trackStock
+          ? int.tryParse(_stockController.text.trim())
+          : null,
       preparationTime: int.tryParse(_prepTimeController.text) ?? 0,
       imageUrl: _imageUrl,
     );

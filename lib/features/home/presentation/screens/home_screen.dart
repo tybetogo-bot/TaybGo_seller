@@ -12,12 +12,14 @@ import '../../../../core/theme/theme.dart';
 import '../../../../features/tour/application/tour_notifier.dart';
 import '../../../../features/tour/presentation/widgets/tour_section_widget.dart';
 import '../../../../features/tour/utils/tour_keys.dart';
+import '../../../menu/application/menu_notifier.dart';
 import '../../../notifications/application/notifications_notifier.dart';
 import '../../../notifications/presentation/widgets/unread_notification_button.dart';
 import '../../../orders/application/orders_notifier.dart';
 import '../../../orders/data/models/order_model.dart';
 import '../../../orders/presentation/widgets/animated_order_card.dart';
 import '../../../restaurant/application/restaurant_state.dart';
+import '../../../restaurant/data/models/restaurant_model.dart';
 
 /// Home screen - Manager Dashboard
 class HomeScreen extends ConsumerStatefulWidget {
@@ -122,6 +124,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     // Use restaurant stats from API if available, fallback to calculated values
     final selectedRestaurant = ref.watch(selectedRestaurantProvider);
+    final isGeneralMarket = selectedRestaurant?.isGeneralMarket == true;
+    final activePickupCount = ordersState.currentOrders
+        .where((o) => o.isPickup)
+        .length;
     final todayStats = selectedRestaurant?.todayStats;
 
     // Cache DateTime.now() to avoid multiple allocations
@@ -190,6 +196,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
+                                if (selectedRestaurant != null) ...[
+                                  SizedBox(height: 6.h),
+                                  GestureDetector(
+                                    onTap: () =>
+                                        context.push(Routes.restaurantSettings),
+                                    child: Wrap(
+                                      spacing: 6.w,
+                                      runSpacing: 6.h,
+                                      children: [
+                                        _HeaderStorePill(
+                                          icon: isGeneralMarket
+                                              ? Icons
+                                                    .local_grocery_store_outlined
+                                              : Icons.storefront_outlined,
+                                          label: isGeneralMarket
+                                              ? 'store.typeGeneralMarket'.tr
+                                              : 'store.typeRestaurant'.tr,
+                                          isDark: isDark,
+                                          highlight: isGeneralMarket,
+                                          primaryColor: primaryColor,
+                                        ),
+                                        if (selectedRestaurant.minimumOrder > 0)
+                                          _HeaderStorePill(
+                                            icon: Icons.shopping_bag_outlined,
+                                            label:
+                                                'Min €${selectedRestaurant.minimumOrder.toStringAsFixed(2)}',
+                                            isDark: isDark,
+                                            highlight: false,
+                                            primaryColor: primaryColor,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                                 if (pollingState.isEnabled &&
                                     (pollingState.isSyncing ||
                                         secondsUntilRefresh != null)) ...[
@@ -249,6 +289,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                   ),
 
+                  // General Market Inventory Health Card
+                  if (isGeneralMarket)
+                    SliverToBoxAdapter(
+                      child: Consumer(
+                        builder: (context, ref, _) {
+                          final menuState = ref.watch(menuProvider);
+                          if (menuState.items.isEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: EdgeInsets.fromLTRB(20.w, 14.h, 20.w, 0),
+                            child: _InventoryHealthCard(
+                              menuState: menuState,
+                              isDark: isDark,
+                              primaryColor: primaryColor,
+                              onFilterTap: (filter) {
+                                ref
+                                    .read(menuProvider.notifier)
+                                    .setStockFilter(filter);
+                                context.go(Routes.menu);
+                              },
+                              onSeeAll: () => context.go(Routes.menu),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+
                   // Quick Actions
                   SliverToBoxAdapter(
                     child: Padding(
@@ -278,6 +346,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               onTap: () =>
                                   context.go(Routes.ordersPath(tab: 'expired')),
                             ),
+                          if (activePickupCount > 0)
+                            _CompactAction(
+                              icon: Icons.storefront_rounded,
+                              label:
+                                  '${'orders.filterPickup'.tr} ($activePickupCount)',
+                              isDark: isDark,
+                              accentColor: AppColors.info,
+                              onTap: () => context.go(Routes.orders),
+                            ),
+                          _CompactAction(
+                            icon: Icons.picture_as_pdf_outlined,
+                            label: 'monthlyExports.title'.tr,
+                            isDark: isDark,
+                            onTap: () => context.push(Routes.monthlyExports),
+                          ),
                           _CompactAction(
                             icon: Icons.support_agent_outlined,
                             label: 'support.title'.tr,
@@ -796,6 +879,244 @@ class _NotificationIconButton extends ConsumerWidget {
           ? 'notifications.unreadCount'.trParams({'count': '$unreadCount'})
           : 'notifications.noUnread'.tr,
       onPressed: () => context.push(Routes.notifications),
+    );
+  }
+}
+
+class _HeaderStorePill extends StatelessWidget {
+  const _HeaderStorePill({
+    required this.icon,
+    required this.label,
+    required this.isDark,
+    required this.highlight,
+    required this.primaryColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool isDark;
+  final bool highlight;
+  final Color primaryColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = highlight
+        ? primaryColor
+        : (isDark ? DarkColors.textSecondary : LightColors.textSecondary);
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.5.h),
+      decoration: BoxDecoration(
+        color: highlight
+            ? primaryColor.withValues(alpha: isDark ? 0.16 : 0.1)
+            : (isDark ? DarkColors.surface : LightColors.backgroundSecondary),
+        borderRadius: BorderRadius.circular(8.r),
+        border: Border.all(
+          color: highlight
+              ? primaryColor.withValues(alpha: 0.3)
+              : (isDark ? DarkColors.border : LightColors.border).withValues(
+                  alpha: 0.65,
+                ),
+          width: 0.7,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12.w, color: fg),
+          SizedBox(width: 4.w),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.sp,
+              fontWeight: highlight ? FontWeight.w600 : FontWeight.w500,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InventoryHealthCard extends StatelessWidget {
+  const _InventoryHealthCard({
+    required this.menuState,
+    required this.isDark,
+    required this.primaryColor,
+    required this.onFilterTap,
+    required this.onSeeAll,
+  });
+
+  final MenuState menuState;
+  final bool isDark;
+  final Color primaryColor;
+  final ValueChanged<MenuStockFilter> onFilterTap;
+  final VoidCallback onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: isDark ? DarkColors.surface : LightColors.surface,
+        borderRadius: BorderRadius.circular(14.r),
+        border: Border.all(
+          color: (isDark ? DarkColors.border : LightColors.border).withValues(
+            alpha: 0.75,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.inventory_2_outlined, size: 17.w, color: primaryColor),
+              SizedBox(width: 6.w),
+              Expanded(
+                child: Text(
+                  'menu.inventoryHealth'.tr,
+                  style: TextStyle(
+                    fontSize: 13.5.sp,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? DarkColors.textPrimary
+                        : LightColors.textPrimary,
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: onSeeAll,
+                child: Text(
+                  'common.seeAll'.tr,
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    fontWeight: FontWeight.w600,
+                    color: primaryColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 10.h),
+          Row(
+            children: [
+              _InventoryKpiCell(
+                value: '${menuState.outOfStockCount}',
+                label: 'menu.stockOutOfStockShort'.tr,
+                color: menuState.outOfStockCount > 0
+                    ? AppColors.error
+                    : (isDark
+                          ? DarkColors.textSecondary
+                          : LightColors.textSecondary),
+                highlighted: menuState.outOfStockCount > 0,
+                isDark: isDark,
+                onTap: () => onFilterTap(MenuStockFilter.outOfStock),
+              ),
+              SizedBox(width: 8.w),
+              _InventoryKpiCell(
+                value: '${menuState.lowStockCount}',
+                label: 'menu.stockLowStock'.tr,
+                color: menuState.lowStockCount > 0
+                    ? AppColors.warningDark
+                    : (isDark
+                          ? DarkColors.textSecondary
+                          : LightColors.textSecondary),
+                highlighted: menuState.lowStockCount > 0,
+                isDark: isDark,
+                onTap: () => onFilterTap(MenuStockFilter.lowStock),
+              ),
+              SizedBox(width: 8.w),
+              _InventoryKpiCell(
+                value: '${menuState.trackedCount}/${menuState.items.length}',
+                label: 'navigation.catalog'.tr,
+                color: primaryColor,
+                highlighted: true,
+                isDark: isDark,
+                onTap: () => onFilterTap(MenuStockFilter.all),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InventoryKpiCell extends StatelessWidget {
+  const _InventoryKpiCell({
+    required this.value,
+    required this.label,
+    required this.color,
+    required this.highlighted,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final String value;
+  final String label;
+  final Color color;
+  final bool highlighted;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10.r),
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 9.h),
+            decoration: BoxDecoration(
+              color: highlighted
+                  ? color.withValues(alpha: isDark ? 0.14 : 0.08)
+                  : (isDark
+                        ? DarkColors.background
+                        : LightColors.backgroundSecondary),
+              borderRadius: BorderRadius.circular(10.r),
+              border: Border.all(
+                color: highlighted
+                    ? color.withValues(alpha: 0.28)
+                    : (isDark ? DarkColors.border : LightColors.border)
+                          .withValues(alpha: 0.5),
+                width: 0.7,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5.sp,
+                    color: isDark
+                        ? DarkColors.textSecondary
+                        : LightColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

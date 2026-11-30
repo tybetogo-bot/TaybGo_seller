@@ -138,7 +138,8 @@
     "home": "Hjem",
     "orders": "Ordrer",
     "menu": "Menu",
-    "profile": "Profil"
+    "profile": "Profil",
+    "catalog": "Katalog"
   },
   "orders": {
     "title": "Ordrer",
@@ -491,7 +492,18 @@
     "attachments": "Kundebilag",
     "paidViaGiftCard": "Betalt med gavekort",
     "cardDue": "Restbeløb med kort",
-    "cashDue": "Kontant restbeløb"
+    "cashDue": "Kontant restbeløb",
+    "pickupCounterNote": "Kunden henter ordren i butikken — ingen chauffør nødvendig.",
+    "pickupLocation": "Afhentningssted",
+    "filterPickup": "Afhentning",
+    "filterAttachments": "Vedhæftninger",
+    "attachmentsCount": "{count} vedhæftninger",
+    "attachmentSingle": "1 vedhæftning",
+    "attachmentImageHint": "Billede · Tryk for at zoome",
+    "attachmentPdfHint": "PDF-dokument · Tryk for at åbne",
+    "changeRequestPendingShort": "Afventer godkendelse",
+    "proposedTotal": "Foreslået total",
+    "giftCardAppliedShort": "Gavekort"
   },
   "address": {
     "search": "Søg adresse...",
@@ -586,7 +598,29 @@
     "viewItem": "Vis vare",
     "swipeToDelete": "Stryg for at slette",
     "stockQuantity": "Lagerantal",
-    "outOfStock": "Udsolgt (0)"
+    "outOfStock": "Udsolgt (0)",
+    "catalogTitle": "Produkter & Lager",
+    "addProduct": "Tilføj produkt",
+    "editProduct": "Rediger produkt",
+    "searchHint": "Søg produkter eller ingredienser...",
+    "stockAll": "Alle",
+    "stockInStock": "På lager",
+    "stockLowStock": "Lavt lager",
+    "stockOutOfStockShort": "Udsolgt",
+    "stockUnlimited": "Ubegrænset",
+    "stockLeft": "{count} tilbage",
+    "inventoryHealth": "Lageroversigt",
+    "trackStock": "Spor lagerbeholdning",
+    "trackStockHelper": "Trækkes automatisk ved ordrer. Ved 0 vises Udsolgt.",
+    "editStockTitle": "Opdater lager",
+    "setUnlimited": "Sæt ubegrænset",
+    "markOutOfStock": "Sæt til 0 (Udsolgt)",
+    "updateStock": "Opdater lager",
+    "stockUntrackedNote": "Ikke sporet — ubegrænset tilgængelighed",
+    "stockAutoDeductNote": "Trækkes automatisk ved kundeordrer. Ved 0 vises Udsolgt.",
+    "clearFilters": "Ryd filtre",
+    "packingTimeOptional": "Pakke- / klargøringstid",
+    "ingredientsOptional": "Ingredienser / Detaljer (Valgfrit)"
   },
   "coupons": {
     "title": "Kuponer",
@@ -1560,7 +1594,11 @@
     "storeType": "Butikstype",
     "typeRestaurant": "Restaurant",
     "typeGeneralMarket": "Dagligvarer / Supermarked",
-    "minOrderAmount": "Minimumsordreværdi (vare-subtotal)"
+    "minOrderAmount": "Minimumsordreværdi (vare-subtotal)",
+    "restaurantDesc": "Menukort, tilberedningstid og levering",
+    "generalMarketDesc": "Varelager, kundelister og afhentning",
+    "minOrderHelper": "Minimumsværdi for varer ved kassen. Sæt 0.00 for intet minimum.",
+    "storeSettings": "Butiksindstillinger"
   },
   "monthlyExports": {
     "title": "Månedlige rapporter (PDF)",
@@ -1573,6 +1611,11 @@
     "downloadFailed": "Kunne ikke åbne den månedlige PDF-rapport.",
     "statusCompleted": "Fuldført",
     "statusPending": "Afventer",
-    "statusFailed": "Mislykkedes"
+    "statusFailed": "Mislykkedes",
+    "statements": "Rapporter",
+    "grossTotal": "Bruttototal",
+    "deliveryOrders": "{count} levering",
+    "pickupOrders": "{count} afhentning",
+    "clearFilters": "Ryd"
   }
 }

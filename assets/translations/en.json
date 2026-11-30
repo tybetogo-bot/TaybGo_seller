@@ -137,7 +137,8 @@
     "home": "Home",
     "orders": "Orders",
     "menu": "Menu",
-    "profile": "Profile"
+    "profile": "Profile",
+    "catalog": "Catalog"
   },
   "orders": {
     "title": "Orders",
@@ -490,7 +491,18 @@
     "attachments": "Customer Attachments",
     "paidViaGiftCard": "Paid via Gift Card",
     "cardDue": "Card Due",
-    "cashDue": "Cash Due"
+    "cashDue": "Cash Due",
+    "pickupCounterNote": "Customer collects this order in-store — no driver dispatch required.",
+    "pickupLocation": "Pickup Location",
+    "filterPickup": "Pickup",
+    "filterAttachments": "Attachments",
+    "attachmentsCount": "{count} attachments",
+    "attachmentSingle": "1 attachment",
+    "attachmentImageHint": "Image · Tap to zoom",
+    "attachmentPdfHint": "PDF Document · Tap to open",
+    "changeRequestPendingShort": "Approval pending",
+    "proposedTotal": "Proposed total",
+    "giftCardAppliedShort": "Gift Card"
   },
   "address": {
     "search": "Search address...",
@@ -585,7 +597,29 @@
     "viewItem": "View Item",
     "swipeToDelete": "Swipe to Delete",
     "stockQuantity": "Stock Quantity",
-    "outOfStock": "Out of Stock (0)"
+    "outOfStock": "Out of Stock (0)",
+    "catalogTitle": "Products & Stock",
+    "addProduct": "Add Product",
+    "editProduct": "Edit Product",
+    "searchHint": "Search products or ingredients...",
+    "stockAll": "All",
+    "stockInStock": "In Stock",
+    "stockLowStock": "Low Stock",
+    "stockOutOfStockShort": "Out of Stock",
+    "stockUnlimited": "Unlimited",
+    "stockLeft": "{count} left",
+    "inventoryHealth": "Inventory Health",
+    "trackStock": "Track stock quantity",
+    "trackStockHelper": "Stock deducts automatically on orders. Items at 0 show Out of Stock.",
+    "editStockTitle": "Update Stock",
+    "setUnlimited": "Set Unlimited",
+    "markOutOfStock": "Set 0 (Out)",
+    "updateStock": "Update Stock",
+    "stockUntrackedNote": "Not tracked — unlimited availability",
+    "stockAutoDeductNote": "Auto-deducts on customer orders. At 0, customers see Out of Stock.",
+    "clearFilters": "Clear Filters",
+    "packingTimeOptional": "Packing / Prep Time",
+    "ingredientsOptional": "Ingredients / Details (Optional)"
   },
   "coupons": {
     "title": "Coupons",
@@ -1738,7 +1772,11 @@
     "storeType": "Store Type",
     "typeRestaurant": "Restaurant",
     "typeGeneralMarket": "General Market / Supermarket",
-    "minOrderAmount": "Minimum Order Amount (items subtotal)"
+    "minOrderAmount": "Minimum Order Amount (items subtotal)",
+    "restaurantDesc": "Food menu, prep times & delivery",
+    "generalMarketDesc": "Product inventory, customer lists & pickup",
+    "minOrderHelper": "Minimum items subtotal required at checkout. Set 0.00 for no minimum.",
+    "storeSettings": "Store Settings"
   },
   "monthlyExports": {
     "title": "Monthly Reports (PDF)",
@@ -1751,6 +1789,11 @@
     "downloadFailed": "Could not open the monthly PDF report.",
     "statusCompleted": "Completed",
     "statusPending": "Pending",
-    "statusFailed": "Failed"
+    "statusFailed": "Failed",
+    "statements": "Statements",
+    "grossTotal": "Gross Total",
+    "deliveryOrders": "{count} delivery",
+    "pickupOrders": "{count} pickup",
+    "clearFilters": "Clear"
   }
 }

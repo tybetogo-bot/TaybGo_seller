@@ -18,6 +18,8 @@ import '../../features/notifications/application/notifications_notifier.dart';
 import '../../features/orders/application/orders_notifier.dart';
 import '../../features/orders/presentation/widgets/incoming_order_alert.dart';
 import '../../features/profile/application/user_profile_notifier.dart';
+import '../../features/restaurant/application/restaurant_state.dart';
+import '../../features/restaurant/data/models/restaurant_model.dart';
 import '../../features/tour/utils/tour_keys.dart';
 import '../../shared/widgets/location_warning_banner.dart';
 import '../router/routes.dart';
@@ -534,8 +536,10 @@ class AppBottomNavBar extends ConsumerWidget {
     final isDark = theme.brightness == Brightness.dark;
     final location = GoRouterState.of(context).uri.toString();
 
-    // Watch translations to rebuild when locale changes
+    // Watch translations and store type to rebuild when locale or store changes
     ref.watch(translationsLoadedProvider);
+    final isGeneralMarket =
+        ref.watch(selectedRestaurantProvider)?.isGeneralMarket == true;
 
     return Container(
       decoration: BoxDecoration(
@@ -553,9 +557,15 @@ class AppBottomNavBar extends ConsumerWidget {
               for (final d in _destinations)
                 _NavItem(
                   key: d.tourKey,
-                  icon: d.iconData,
-                  activeIcon: d.activeIconData,
-                  label: d.labelKey.tr,
+                  icon: (d.route == Routes.menu && isGeneralMarket)
+                      ? Icons.inventory_2_outlined
+                      : d.iconData,
+                  activeIcon: (d.route == Routes.menu && isGeneralMarket)
+                      ? Icons.inventory_2_rounded
+                      : d.activeIconData,
+                  label: (d.route == Routes.menu && isGeneralMarket)
+                      ? 'navigation.catalog'.tr
+                      : d.labelKey.tr,
                   isSelected: location.startsWith(d.route),
                   onTap: () => context.go(d.route),
                 ),
@@ -583,8 +593,10 @@ class _AppNavigationRail extends ConsumerWidget {
     final location = GoRouterState.of(context).uri.toString();
     final selectedIndex = _selectedDestinationIndex(location);
 
-    // Watch translations to rebuild when locale changes
+    // Watch translations and store type to rebuild when locale or store changes
     ref.watch(translationsLoadedProvider);
+    final isGeneralMarket =
+        ref.watch(selectedRestaurantProvider)?.isGeneralMarket == true;
 
     final background = isDark
         ? DarkColors.bottomNavBackground
@@ -627,9 +639,22 @@ class _AppNavigationRail extends ConsumerWidget {
           destinations: [
             for (final d in _destinations)
               NavigationRailDestination(
-                icon: Icon(d.iconData, key: d.tourKey),
-                selectedIcon: Icon(d.activeIconData),
-                label: Text(d.labelKey.tr),
+                icon: Icon(
+                  (d.route == Routes.menu && isGeneralMarket)
+                      ? Icons.inventory_2_outlined
+                      : d.iconData,
+                  key: d.tourKey,
+                ),
+                selectedIcon: Icon(
+                  (d.route == Routes.menu && isGeneralMarket)
+                      ? Icons.inventory_2_rounded
+                      : d.activeIconData,
+                ),
+                label: Text(
+                  (d.route == Routes.menu && isGeneralMarket)
+                      ? 'navigation.catalog'.tr
+                      : d.labelKey.tr,
+                ),
               ),
           ],
         ),

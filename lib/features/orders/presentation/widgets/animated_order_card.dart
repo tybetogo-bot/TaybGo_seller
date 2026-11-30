@@ -8,6 +8,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../restaurant/application/restaurant_state.dart';
+import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../application/orders_notifier.dart';
 import '../../data/models/order_model.dart';
 import 'order_api_debug_inspector.dart';
@@ -760,7 +761,12 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
       case OrderStatusEnum.driverNotificationSent:
         return Icons.notifications_active_rounded; // Driver notified
       case OrderStatusEnum.accepted:
-        return Icons.restaurant_menu_rounded; // Preparing food
+        if (widget.order.isPickup) {
+          return Icons.shopping_bag_rounded;
+        }
+        return ref.read(selectedRestaurantProvider)?.isGeneralMarket == true
+            ? Icons.inventory_2_rounded
+            : Icons.restaurant_menu_rounded; // Preparing order
       case OrderStatusEnum.onTheWay:
         return Icons.delivery_dining_rounded; // On delivery
       case OrderStatusEnum.delivered:
@@ -915,6 +921,65 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
                                     ],
                                   ),
                                   SizedBox(height: 12.h),
+
+                                  if (order.isPickup ||
+                                      order.hasAttachments ||
+                                      order.hasActiveChangeRequest ||
+                                      (order.giftCardAmountApplied ?? 0) > 0) ...[
+                                    Align(
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: Wrap(
+                                        spacing: 6.w,
+                                        runSpacing: 6.h,
+                                        children: [
+                                          if (order.isPickup)
+                                            _OrderFeaturePill(
+                                              icon: Icons.storefront_rounded,
+                                              label: 'orders.inStorePickup'.tr,
+                                              color: AppColors.info,
+                                              isDark: isDark,
+                                            ),
+                                          if (order.hasAttachments)
+                                            _OrderFeaturePill(
+                                              icon: Icons.attach_file_rounded,
+                                              label:
+                                                  order.attachments.length == 1
+                                                  ? 'orders.attachmentSingle'.tr
+                                                  : 'orders.attachmentsCount'
+                                                        .trParams({
+                                                          'count':
+                                                              '${order.attachments.length}',
+                                                        }),
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.primary,
+                                              isDark: isDark,
+                                            ),
+                                          if (order.hasActiveChangeRequest)
+                                            _OrderFeaturePill(
+                                              icon: Icons.hourglass_top_rounded,
+                                              label:
+                                                  'orders.changeRequestPendingShort'
+                                                      .tr,
+                                              color: AppColors.warningDark,
+                                              isDark: isDark,
+                                            ),
+                                          if ((order.giftCardAmountApplied ??
+                                                  0) >
+                                              0)
+                                            _OrderFeaturePill(
+                                              icon: Icons.card_giftcard_rounded,
+                                              label:
+                                                  '${'orders.giftCardAppliedShort'.tr} -€${order.giftCardAmountApplied!.toStringAsFixed(2)}',
+                                              color: AppColors.primary,
+                                              isDark: isDark,
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(height: 10.h),
+                                  ],
 
                                   // Current Status - Prominent display
                                   Container(
@@ -1747,6 +1812,49 @@ class _CountdownSnackBarContentState extends State<_CountdownSnackBarContent> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _OrderFeaturePill extends StatelessWidget {
+  const _OrderFeaturePill({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.isDark,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.16 : 0.1),
+        borderRadius: BorderRadius.circular(8.r),
+        border: Border.all(color: color.withValues(alpha: 0.3), width: 0.7),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12.5.w, color: color),
+          SizedBox(width: 4.w),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5.sp,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

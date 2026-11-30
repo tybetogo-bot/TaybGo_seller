@@ -138,7 +138,8 @@
     "home": "Hem",
     "orders": "Beställningar",
     "menu": "Meny",
-    "profile": "Profil"
+    "profile": "Profil",
+    "catalog": "Katalog"
   },
   "orders": {
     "title": "Beställningar",
@@ -491,7 +492,18 @@
     "attachments": "Kundbilagor",
     "paidViaGiftCard": "Betald med presentkort",
     "cardDue": "Kvar att betala med kort",
-    "cashDue": "Kvar att betala kontant"
+    "cashDue": "Kvar att betala kontant",
+    "pickupCounterNote": "Kunden hämtar i butik — ingen förare behövs.",
+    "pickupLocation": "Upphämtningsplats",
+    "filterPickup": "Upphämtning",
+    "filterAttachments": "Bilagor",
+    "attachmentsCount": "{count} bilagor",
+    "attachmentSingle": "1 bilaga",
+    "attachmentImageHint": "Bild · Tryck för att zooma",
+    "attachmentPdfHint": "PDF-dokument · Tryck för att öppna",
+    "changeRequestPendingShort": "Väntar på godkännande",
+    "proposedTotal": "Föreslaget totalbelopp",
+    "giftCardAppliedShort": "Presentkort"
   },
   "address": {
     "search": "Sök adress...",
@@ -586,7 +598,29 @@
     "viewItem": "Visa artikel",
     "swipeToDelete": "Svep för att radera",
     "stockQuantity": "Lagersaldo",
-    "outOfStock": "Slut i lager (0)"
+    "outOfStock": "Slut i lager (0)",
+    "catalogTitle": "Produkter & Lager",
+    "addProduct": "Lägg till produkt",
+    "editProduct": "Redigera produkt",
+    "searchHint": "Sök produkter eller ingredienser...",
+    "stockAll": "Alla",
+    "stockInStock": "I lager",
+    "stockLowStock": "Lågt lager",
+    "stockOutOfStockShort": "Slut i lager",
+    "stockUnlimited": "Obegränsat",
+    "stockLeft": "{count} kvar",
+    "inventoryHealth": "Lagerstatus",
+    "trackStock": "Spåra lagersaldo",
+    "trackStockHelper": "Dras automatiskt vid beställning. Vid 0 visas Slut i lager.",
+    "editStockTitle": "Uppdatera lager",
+    "setUnlimited": "Sätt obegränsat",
+    "markOutOfStock": "Sätt 0 (Slut)",
+    "updateStock": "Uppdatera lager",
+    "stockUntrackedNote": "Spåras ej — obegränsad tillgänglighet",
+    "stockAutoDeductNote": "Dras automatiskt vid kundordrar. Vid 0 visas Slut i lager.",
+    "clearFilters": "Rensa filter",
+    "packingTimeOptional": "Pack- / förberedelsetid",
+    "ingredientsOptional": "Ingredienser / Detaljer (Valfritt)"
   },
   "coupons": {
     "title": "Kuponger",
@@ -1560,7 +1594,11 @@
     "storeType": "Butikstyp",
     "typeRestaurant": "Restaurang",
     "typeGeneralMarket": "Livsmedel / Supermarket",
-    "minOrderAmount": "Minsta ordervärde (delsumma varor)"
+    "minOrderAmount": "Minsta ordervärde (delsumma varor)",
+    "restaurantDesc": "Meny, tillagningstid och leverans",
+    "generalMarketDesc": "Varulager, kundlistor och upphämtning",
+    "minOrderHelper": "Minsta varubelopp i kassan. Ange 0.00 för inget minimum.",
+    "storeSettings": "Butiksinställningar"
   },
   "monthlyExports": {
     "title": "Månadsrapporter (PDF)",
@@ -1573,6 +1611,11 @@
     "downloadFailed": "Kunde inte öppna den månatliga PDF-rapporten.",
     "statusCompleted": "Slutförd",
     "statusPending": "Väntande",
-    "statusFailed": "Misslyckades"
+    "statusFailed": "Misslyckades",
+    "statements": "Rapporter",
+    "grossTotal": "Bruttosumma",
+    "deliveryOrders": "{count} leverans",
+    "pickupOrders": "{count} upphämtning",
+    "clearFilters": "Rensa"
   }
 }

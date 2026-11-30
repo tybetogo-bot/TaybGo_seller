@@ -138,7 +138,8 @@
     "home": "Startpagina",
     "orders": "Bestellingen",
     "menu": "Menu",
-    "profile": "Profiel"
+    "profile": "Profiel",
+    "catalog": "Assortiment"
   },
   "orders": {
     "title": "Bestellingen",
@@ -491,7 +492,18 @@
     "attachments": "Bijlagen van klant",
     "paidViaGiftCard": "Betaald met cadeaukaart",
     "cardDue": "Te betalen met kaart",
-    "cashDue": "Contant te betalen"
+    "cashDue": "Contant te betalen",
+    "pickupCounterNote": "Klant haalt deze bestelling op in de winkel — geen bezorger nodig.",
+    "pickupLocation": "Afhaallocatie",
+    "filterPickup": "Afhalen",
+    "filterAttachments": "Bijlagen",
+    "attachmentsCount": "{count} bijlagen",
+    "attachmentSingle": "1 bijlage",
+    "attachmentImageHint": "Afbeelding · Tik om te zoomen",
+    "attachmentPdfHint": "PDF-document · Tik om te openen",
+    "changeRequestPendingShort": "Wacht op akkoord",
+    "proposedTotal": "Voorgesteld totaal",
+    "giftCardAppliedShort": "Cadeaukaart"
   },
   "address": {
     "search": "Adres zoeken...",
@@ -586,7 +598,29 @@
     "viewItem": "Item bekijken",
     "swipeToDelete": "Veeg om te verwijderen",
     "stockQuantity": "Voorraad",
-    "outOfStock": "Uitverkocht (0)"
+    "outOfStock": "Uitverkocht (0)",
+    "catalogTitle": "Producten & Voorraad",
+    "addProduct": "Product toevoegen",
+    "editProduct": "Product bewerken",
+    "searchHint": "Zoek producten of ingrediënten...",
+    "stockAll": "Alles",
+    "stockInStock": "Op voorraad",
+    "stockLowStock": "Bijna op",
+    "stockOutOfStockShort": "Uitverkocht",
+    "stockUnlimited": "Onbeperkt",
+    "stockLeft": "Nog {count}",
+    "inventoryHealth": "Voorraadstatus",
+    "trackStock": "Voorraad bijhouden",
+    "trackStockHelper": "Wordt automatisch verlaagd bij bestellingen. Bij 0: Uitverkocht.",
+    "editStockTitle": "Voorraad bijwerken",
+    "setUnlimited": "Onbeperkt instellen",
+    "markOutOfStock": "Op 0 zetten",
+    "updateStock": "Voorraad opslaan",
+    "stockUntrackedNote": "Niet bijgehouden — onbeperkt beschikbaar",
+    "stockAutoDeductNote": "Wordt automatisch verlaagd bij bestellingen. Bij 0 uitverkocht voor klanten.",
+    "clearFilters": "Filters wissen",
+    "packingTimeOptional": "Inpak- / bereidingstijd",
+    "ingredientsOptional": "Ingrediënten / Details (Optioneel)"
   },
   "coupons": {
     "title": "Kortingsbonnen",
@@ -1560,7 +1594,11 @@
     "storeType": "Winkeltype",
     "typeRestaurant": "Restaurant",
     "typeGeneralMarket": "Supermarkt / General Market",
-    "minOrderAmount": "Minimum bestelbedrag (alleen artikelen)"
+    "minOrderAmount": "Minimum bestelbedrag (alleen artikelen)",
+    "restaurantDesc": "Menukaart, bereidingstijd & bezorging",
+    "generalMarketDesc": "Productvoorraad, klantlijsten & afhalen",
+    "minOrderHelper": "Minimaal subtotaal vereist bij afrekenen. Stel 0.00 in voor geen minimum.",
+    "storeSettings": "Winkelinstellingen"
   },
   "monthlyExports": {
     "title": "Maandrapporten (PDF)",
@@ -1573,6 +1611,11 @@
     "downloadFailed": "Kan het maandelijkse PDF-rapport niet openen.",
     "statusCompleted": "Voltooid",
     "statusPending": "In behandeling",
-    "statusFailed": "Mislukt"
+    "statusFailed": "Mislukt",
+    "statements": "Overzichten",
+    "grossTotal": "Brutototaal",
+    "deliveryOrders": "{count} bezorging",
+    "pickupOrders": "{count} afhaal",
+    "clearFilters": "Wissen"
   }
 }

@@ -10,6 +10,8 @@ import '../../../../core/i18n/i18n.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../profile/application/user_profile_notifier.dart';
+import '../../../restaurant/application/restaurant_state.dart';
+import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../../tour/application/tour_notifier.dart';
 import '../../../tour/utils/tour_keys.dart';
 import '../../application/orders_notifier.dart';
@@ -34,7 +36,7 @@ enum OrdersScreenTab {
   }
 }
 
-enum CurrentOrdersFilter { newOnly, activeOnly, all }
+enum CurrentOrdersFilter { newOnly, activeOnly, pickupOnly, withAttachments, all }
 
 enum DoneOrdersFilter { all, rejected }
 
@@ -152,14 +154,26 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
       'error=${ordersState.error}',
     );
 
+    final isGeneralMarket =
+        ref.watch(selectedRestaurantProvider)?.isGeneralMarket == true;
+    final pickupOrders = ordersState.currentOrders
+        .where((order) => order.isPickup)
+        .toList();
+    final attachmentOrders = ordersState.currentOrders
+        .where((order) => order.hasAttachments)
+        .toList();
     final filteredCurrentOrders = switch (_currentOrdersFilter) {
       CurrentOrdersFilter.newOnly => ordersState.pendingOrders,
       CurrentOrdersFilter.activeOnly => ordersState.activeOrders,
+      CurrentOrdersFilter.pickupOnly => pickupOrders,
+      CurrentOrdersFilter.withAttachments => attachmentOrders,
       CurrentOrdersFilter.all => ordersState.currentOrders,
     };
     final currentEmptyMessage = switch (_currentOrdersFilter) {
       CurrentOrdersFilter.newOnly => 'orders.noPendingOrders'.tr,
       CurrentOrdersFilter.activeOnly => 'orders.noActiveOrders'.tr,
+      CurrentOrdersFilter.pickupOnly ||
+      CurrentOrdersFilter.withAttachments ||
       CurrentOrdersFilter.all => 'orders.noCurrentOrders'.tr,
     };
     final filteredDoneOrders = switch (_doneOrdersFilter) {
@@ -354,6 +368,10 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
                             onFilterSelected: (filter) {
                               setState(() => _currentOrdersFilter = filter);
                             },
+                            showPickupFilter:
+                                isGeneralMarket || pickupOrders.isNotEmpty,
+                            pickupCount: pickupOrders.length,
+                            attachmentsCount: attachmentOrders.length,
                             isDark: isDark,
                             emptyMessage: ordersState.searchQuery.isNotEmpty
                                 ? 'orders.noSearchResults'.tr
@@ -394,6 +412,9 @@ class _CurrentOrdersTab extends StatelessWidget {
     required this.orders,
     required this.selectedFilter,
     required this.onFilterSelected,
+    required this.showPickupFilter,
+    required this.pickupCount,
+    required this.attachmentsCount,
     required this.isDark,
     required this.emptyMessage,
   });
@@ -401,6 +422,9 @@ class _CurrentOrdersTab extends StatelessWidget {
   final List<OrderModel> orders;
   final CurrentOrdersFilter selectedFilter;
   final ValueChanged<CurrentOrdersFilter> onFilterSelected;
+  final bool showPickupFilter;
+  final int pickupCount;
+  final int attachmentsCount;
   final bool isDark;
   final String emptyMessage;
 
@@ -414,34 +438,65 @@ class _CurrentOrdersTab extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 8.h),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Wrap(
-              spacing: 8.w,
-              runSpacing: 8.h,
-              children: [
-                _FilterChip(
-                  label: 'orders.new'.tr,
-                  isSelected: selectedFilter == CurrentOrdersFilter.newOnly,
-                  isDark: isDark,
-                  primaryColor: primaryColor,
-                  onSelected: () =>
-                      onFilterSelected(CurrentOrdersFilter.newOnly),
-                ),
-                _FilterChip(
-                  label: 'orders.active'.tr,
-                  isSelected: selectedFilter == CurrentOrdersFilter.activeOnly,
-                  isDark: isDark,
-                  primaryColor: primaryColor,
-                  onSelected: () =>
-                      onFilterSelected(CurrentOrdersFilter.activeOnly),
-                ),
-                _FilterChip(
-                  label: 'orders.all'.tr,
-                  isSelected: selectedFilter == CurrentOrdersFilter.all,
-                  isDark: isDark,
-                  primaryColor: primaryColor,
-                  onSelected: () => onFilterSelected(CurrentOrdersFilter.all),
-                ),
-              ],
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _FilterChip(
+                    label: 'orders.new'.tr,
+                    isSelected: selectedFilter == CurrentOrdersFilter.newOnly,
+                    isDark: isDark,
+                    primaryColor: primaryColor,
+                    onSelected: () =>
+                        onFilterSelected(CurrentOrdersFilter.newOnly),
+                  ),
+                  SizedBox(width: 8.w),
+                  _FilterChip(
+                    label: 'orders.active'.tr,
+                    isSelected:
+                        selectedFilter == CurrentOrdersFilter.activeOnly,
+                    isDark: isDark,
+                    primaryColor: primaryColor,
+                    onSelected: () =>
+                        onFilterSelected(CurrentOrdersFilter.activeOnly),
+                  ),
+                  if (showPickupFilter) ...[
+                    SizedBox(width: 8.w),
+                    _FilterChip(
+                      label: pickupCount > 0
+                          ? '${'orders.filterPickup'.tr} ($pickupCount)'
+                          : 'orders.filterPickup'.tr,
+                      isSelected:
+                          selectedFilter == CurrentOrdersFilter.pickupOnly,
+                      isDark: isDark,
+                      primaryColor: AppColors.info,
+                      onSelected: () =>
+                          onFilterSelected(CurrentOrdersFilter.pickupOnly),
+                    ),
+                  ],
+                  if (attachmentsCount > 0) ...[
+                    SizedBox(width: 8.w),
+                    _FilterChip(
+                      label:
+                          '${'orders.filterAttachments'.tr} ($attachmentsCount)',
+                      isSelected:
+                          selectedFilter == CurrentOrdersFilter.withAttachments,
+                      isDark: isDark,
+                      primaryColor: primaryColor,
+                      onSelected: () =>
+                          onFilterSelected(CurrentOrdersFilter.withAttachments),
+                    ),
+                  ],
+                  SizedBox(width: 8.w),
+                  _FilterChip(
+                    label: 'orders.all'.tr,
+                    isSelected: selectedFilter == CurrentOrdersFilter.all,
+                    isDark: isDark,
+                    primaryColor: primaryColor,
+                    onSelected: () => onFilterSelected(CurrentOrdersFilter.all),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

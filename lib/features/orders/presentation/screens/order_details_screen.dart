@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -804,8 +806,13 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
                     SizedBox(height: 20.h),
                   ],
 
-                  // Pickup & Dropoff Addresses
-                  _SectionTitle(title: 'orders.addresses'.tr, isDark: isDark),
+                  // Pickup location / Delivery addresses
+                  _SectionTitle(
+                    title: order.isPickup
+                        ? 'orders.pickupLocation'.tr
+                        : 'orders.addresses'.tr,
+                    isDark: isDark,
+                  ),
                   SizedBox(height: 12.h),
                   _AddressesCard(order: order, isDark: isDark),
                   SizedBox(height: 20.h),
@@ -2317,6 +2324,41 @@ class _AddressesCard extends StatelessWidget {
               latitude: dropoffLat,
               longitude: dropoffLng,
             ),
+          ] else ...[
+            SizedBox(height: 12.h),
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+              decoration: BoxDecoration(
+                color: AppColors.info.withValues(alpha: isDark ? 0.14 : 0.08),
+                borderRadius: BorderRadius.circular(10.r),
+                border: Border.all(
+                  color: AppColors.info.withValues(alpha: 0.25),
+                  width: 0.7,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.storefront_rounded,
+                    size: 16.w,
+                    color: AppColors.info,
+                  ),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: Text(
+                      'orders.pickupCounterNote'.tr,
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w500,
+                        color: isDark
+                            ? DarkColors.textPrimary
+                            : LightColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ],
       ),
@@ -2579,7 +2621,7 @@ class _DriverCard extends StatelessWidget {
 }
 
 /// Delivery options card showing vehicle and delivery type
-class _PendingChangeRequestBanner extends StatelessWidget {
+class _PendingChangeRequestBanner extends StatefulWidget {
   const _PendingChangeRequestBanner({
     required this.summary,
     required this.isDark,
@@ -2589,7 +2631,56 @@ class _PendingChangeRequestBanner extends StatelessWidget {
   final bool isDark;
 
   @override
+  State<_PendingChangeRequestBanner> createState() =>
+      _PendingChangeRequestBannerState();
+}
+
+class _PendingChangeRequestBannerState
+    extends State<_PendingChangeRequestBanner> {
+  Timer? _countdownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PendingChangeRequestBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.summary?.expiresAt != widget.summary?.expiresAt) {
+      _syncTimer();
+    }
+  }
+
+  void _syncTimer() {
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+    final expiresAt = widget.summary?.expiresAt;
+    if (expiresAt != null && expiresAt.toUtc().isAfter(DateTime.now().toUtc())) {
+      _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        final currentExpiry = widget.summary?.expiresAt;
+        if (currentExpiry == null ||
+            !currentExpiry.toUtc().isAfter(DateTime.now().toUtc())) {
+          _countdownTimer?.cancel();
+          _countdownTimer = null;
+        }
+        setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final summary = widget.summary;
+    final isDark = widget.isDark;
     final expiresAt = summary?.expiresAt;
     String? remainingLabel;
     if (expiresAt != null) {
@@ -2603,13 +2694,23 @@ class _PendingChangeRequestBanner extends StatelessWidget {
     }
 
     return AppCard(
+      backgroundColor: AppColors.warning.withValues(alpha: isDark ? 0.14 : 0.08),
+      borderColor: AppColors.warning.withValues(alpha: 0.35),
+      borderWidth: 1,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.hourglass_top_rounded,
-            color: AppColors.warning,
-            size: 22.w,
+          Container(
+            padding: EdgeInsets.all(8.w),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(10.r),
+            ),
+            child: Icon(
+              Icons.hourglass_top_rounded,
+              color: AppColors.warningDark,
+              size: 20.w,
+            ),
           ),
           SizedBox(width: 12.w),
           Expanded(
@@ -2624,7 +2725,7 @@ class _PendingChangeRequestBanner extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 14.sp,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.warning,
+                          color: AppColors.warningDark,
                         ),
                       ),
                     ),
@@ -2635,7 +2736,7 @@ class _PendingChangeRequestBanner extends StatelessWidget {
                           vertical: 3.h,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.warning.withValues(alpha: 0.15),
+                          color: AppColors.warning.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(6.r),
                         ),
                         child: Text(
@@ -2643,24 +2744,35 @@ class _PendingChangeRequestBanner extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11.sp,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.warning,
+                            color: AppColors.warningDark,
                           ),
                         ),
                       ),
                   ],
                 ),
                 if (summary?.proposedTotal != null) ...[
-                  SizedBox(height: 4.h),
+                  SizedBox(height: 5.h),
                   Text(
-                    '€${summary!.proposedTotal!.toStringAsFixed(2)}',
+                    '${'orders.proposedTotal'.tr}: €${summary!.proposedTotal!.toStringAsFixed(2)}',
                     style: TextStyle(
-                      fontSize: 12.sp,
+                      fontSize: 12.5.sp,
+                      fontWeight: FontWeight.w600,
                       color: isDark
-                          ? DarkColors.textSecondary
-                          : LightColors.textSecondary,
+                          ? DarkColors.textPrimary
+                          : LightColors.textPrimary,
                     ),
                   ),
                 ],
+                SizedBox(height: 4.h),
+                Text(
+                  'orders.changeRequestPendingAcceptBlocked'.tr,
+                  style: TextStyle(
+                    fontSize: 11.5.sp,
+                    color: isDark
+                        ? DarkColors.textSecondary
+                        : LightColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -2691,17 +2803,42 @@ class _OrderAttachmentsCard extends StatelessWidget {
         context: context,
         builder: (dialogContext) => Dialog(
           insetPadding: const EdgeInsets.all(16),
+          clipBehavior: Clip.antiAlias,
           child: Stack(
             children: [
               InteractiveViewer(
                 child: Image.network(url, fit: BoxFit.contain),
               ),
               Positioned(
-                top: 8,
-                right: 8,
-                child: IconButton.filled(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  icon: const Icon(Icons.close),
+                top: 0,
+                left: 0,
+                right: 0,
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 12.w,
+                    vertical: 8.h,
+                  ),
+                  color: Colors.black.withValues(alpha: 0.55),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          attachment.originalFilename,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        icon: const Icon(Icons.close, color: Colors.white),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -2717,6 +2854,61 @@ class _OrderAttachmentsCard extends StatelessWidget {
     }
   }
 
+  Widget _buildLeadingPreview(BuildContext context, OrderAttachment att) {
+    final url = att.downloadUrl?.trim();
+    if (att.isImage) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(10.r),
+        child: Container(
+          width: 52.w,
+          height: 52.w,
+          color: AppColors.info.withValues(alpha: 0.1),
+          child: url != null && url.isNotEmpty
+              ? Image.network(
+                  url,
+                  width: 52.w,
+                  height: 52.w,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return Center(
+                      child: SizedBox(
+                        width: 18.w,
+                        height: 18.w,
+                        child: const CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    );
+                  },
+                  errorBuilder: (_, _, _) => Icon(
+                    Icons.image_outlined,
+                    color: AppColors.info,
+                    size: 24.w,
+                  ),
+                )
+              : Icon(
+                  Icons.image_outlined,
+                  color: AppColors.info,
+                  size: 24.w,
+                ),
+        ),
+      );
+    }
+
+    return Container(
+      width: 44.w,
+      height: 44.w,
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10.r),
+      ),
+      child: Icon(
+        Icons.picture_as_pdf_rounded,
+        color: AppColors.error,
+        size: 22.w,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppCard(
@@ -2729,13 +2921,7 @@ class _OrderAttachmentsCard extends StatelessWidget {
               color: Colors.transparent,
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  attachments[i].isPdf
-                      ? Icons.picture_as_pdf_rounded
-                      : Icons.image_outlined,
-                  color:
-                      attachments[i].isPdf ? AppColors.error : AppColors.info,
-                ),
+                leading: _buildLeadingPreview(context, attachments[i]),
                 title: Text(
                   attachments[i].originalFilename,
                   maxLines: 1,
@@ -2749,9 +2935,11 @@ class _OrderAttachmentsCard extends StatelessWidget {
                   ),
                 ),
                 subtitle: Text(
-                  attachments[i].mimeType,
+                  attachments[i].isImage
+                      ? 'orders.attachmentImageHint'.tr
+                      : 'orders.attachmentPdfHint'.tr,
                   style: TextStyle(
-                    fontSize: 11.sp,
+                    fontSize: 11.5.sp,
                     color: isDark
                         ? DarkColors.textSecondary
                         : LightColors.textSecondary,
@@ -2759,7 +2947,11 @@ class _OrderAttachmentsCard extends StatelessWidget {
                 ),
                 trailing: attachments[i].downloadUrl != null
                     ? IconButton(
-                        icon: const Icon(Icons.open_in_new_rounded),
+                        icon: Icon(
+                          attachments[i].isImage
+                              ? Icons.zoom_in_rounded
+                              : Icons.open_in_new_rounded,
+                        ),
                         onPressed: () =>
                             _openAttachment(context, attachments[i]),
                       )

@@ -11,6 +11,7 @@ import '../../../../core/network/user_api.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../auth/application/auth_state.dart';
+import '../../../menu/application/menu_notifier.dart';
 import '../../../orders/application/orders_notifier.dart';
 import '../../../restaurant/application/restaurant_state.dart';
 import '../../../restaurant/data/models/restaurant_model.dart';
@@ -185,7 +186,44 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ],
                     ),
-                    SizedBox(height: 24.h),
+                    SizedBox(height: 12.h),
+
+                    // Quick access row for Store Settings, Reports, and General Market Catalog
+                    Row(
+                      children: [
+                        _QuickShortcutTile(
+                          icon: Icons.tune_rounded,
+                          label: 'store.storeSettings'.tr,
+                          isDark: isDark,
+                          onTap: () =>
+                              context.push(Routes.restaurantSettings),
+                        ),
+                        SizedBox(width: 8.w),
+                        _QuickShortcutTile(
+                          icon: Icons.picture_as_pdf_outlined,
+                          label: 'monthlyExports.title'.tr,
+                          isDark: isDark,
+                          onTap: () => context.push(Routes.monthlyExports),
+                        ),
+                        if (effectiveRestaurant?.isGeneralMarket == true) ...[
+                          SizedBox(width: 8.w),
+                          Builder(
+                            builder: (context) {
+                              final outCount =
+                                  ref.watch(menuProvider).outOfStockCount;
+                              return _QuickShortcutTile(
+                                icon: Icons.inventory_2_outlined,
+                                label: 'navigation.catalog'.tr,
+                                badgeCount: outCount > 0 ? outCount : null,
+                                isDark: isDark,
+                                onTap: () => context.go(Routes.menu),
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                    SizedBox(height: 20.h),
 
                     _SectionMenuTile(
                       key: TourKeys.settingsOptionsKey,
@@ -1525,7 +1563,9 @@ class _RestaurantPickerTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12.r),
               ),
               child: Icon(
-                Icons.storefront_outlined,
+                restaurant.isGeneralMarket
+                    ? Icons.local_grocery_store_outlined
+                    : Icons.storefront_outlined,
                 size: 20.w,
                 color: isEnabled ? primaryColor : AppColors.warning,
               ),
@@ -1548,9 +1588,44 @@ class _RestaurantPickerTile extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: 4.h),
-                  _RestaurantStatusPill(
-                    status: restaurant.status,
-                    isDark: isDark,
+                  Wrap(
+                    spacing: 6.w,
+                    runSpacing: 4.h,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _RestaurantStatusPill(
+                        status: restaurant.status,
+                        isDark: isDark,
+                      ),
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 7.w,
+                          vertical: 3.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: restaurant.isGeneralMarket
+                              ? primaryColor.withValues(alpha: 0.1)
+                              : (isDark
+                                    ? DarkColors.backgroundTertiary
+                                    : LightColors.backgroundSecondary),
+                          borderRadius: BorderRadius.circular(999.r),
+                        ),
+                        child: Text(
+                          restaurant.isGeneralMarket
+                              ? 'store.typeGeneralMarket'.tr
+                              : 'store.typeRestaurant'.tr,
+                          style: TextStyle(
+                            fontSize: 10.5.sp,
+                            fontWeight: FontWeight.w600,
+                            color: restaurant.isGeneralMarket
+                                ? primaryColor
+                                : (isDark
+                                      ? DarkColors.textSecondary
+                                      : LightColors.textSecondary),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -1756,6 +1831,90 @@ class _SettingRow extends StatelessWidget {
             if (trailing == null && onTap != null)
               Icon(Icons.chevron_right, size: 18.w, color: secondaryTextColor),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickShortcutTile extends StatelessWidget {
+  const _QuickShortcutTile({
+    required this.icon,
+    required this.label,
+    required this.isDark,
+    required this.onTap,
+    this.badgeCount,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool isDark;
+  final VoidCallback onTap;
+  final int? badgeCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12.r),
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 10.h),
+            decoration: BoxDecoration(
+              color: isDark ? DarkColors.surface : LightColors.surface,
+              borderRadius: BorderRadius.circular(12.r),
+              border: Border.all(
+                color: isDark
+                    ? DarkColors.border.withValues(alpha: 0.7)
+                    : LightColors.border.withValues(alpha: 0.8),
+                width: 0.7,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 17.w, color: primaryColor),
+                SizedBox(width: 6.w),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5.sp,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? DarkColors.textPrimary
+                          : LightColors.textPrimary,
+                    ),
+                  ),
+                ),
+                if (badgeCount != null && badgeCount! > 0) ...[
+                  SizedBox(width: 4.w),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 5.w,
+                      vertical: 1.5.h,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.error,
+                      borderRadius: BorderRadius.circular(999.r),
+                    ),
+                    child: Text(
+                      '$badgeCount',
+                      style: TextStyle(
+                        fontSize: 10.sp,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

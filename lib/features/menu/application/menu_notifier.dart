@@ -5,12 +5,18 @@ import '../../../core/i18n/i18n.dart';
 import '../../../core/providers/providers.dart';
 import '../../../core/services/session_lifecycle.dart';
 import '../../restaurant/application/restaurant_state.dart';
+import '../../restaurant/data/models/restaurant_model.dart';
 import '../data/datasources/menu_remote_data_source.dart';
 import '../data/models/menu_item_model.dart';
 import '../data/repositories/menu_repository.dart';
 
+/// Stock-level filter for General Market catalogs.
+enum MenuStockFilter { all, outOfStock, lowStock, inStock, untracked }
+
 /// Menu state containing items, categories, and filters with cached filtering
 class MenuState {
+  static const int lowStockThreshold = 5;
+
   MenuState({
     this.items = const [],
     this.categories = const [],
@@ -19,6 +25,7 @@ class MenuState {
     this.isLoading = false,
     this.error,
     this.showOnlyAvailable = false,
+    this.stockFilter = MenuStockFilter.all,
   }) {
     // Pre-compute filtered items once during construction
     _computeFilteredItems();
@@ -31,6 +38,7 @@ class MenuState {
   final bool isLoading;
   final String? error;
   final bool showOnlyAvailable;
+  final MenuStockFilter stockFilter;
 
   // Cached filtered items
   late final List<MenuItemModel> _filteredItems;
@@ -46,11 +54,35 @@ class MenuState {
       if (hasCategoryFilter && item.categoryId != selectedCategoryId) continue;
       // Filter by availability
       if (showOnlyAvailable && !item.isAvailable) continue;
+      // Filter by stock status
+      if (!_matchesStockFilter(item, stockFilter)) continue;
       // Filter by search query
       if (hasSearch && !_matchesSearch(item, query)) continue;
       result.add(item);
     }
     _filteredItems = result;
+  }
+
+  static bool _matchesStockFilter(
+    MenuItemModel item,
+    MenuStockFilter filter,
+  ) {
+    switch (filter) {
+      case MenuStockFilter.all:
+        return true;
+      case MenuStockFilter.outOfStock:
+        return item.isOutOfStock ||
+            (item.stockQuantity != null && item.stockQuantity! <= 0);
+      case MenuStockFilter.lowStock:
+        return item.stockQuantity != null &&
+            item.stockQuantity! > 0 &&
+            item.stockQuantity! <= lowStockThreshold;
+      case MenuStockFilter.inStock:
+        return item.stockQuantity != null &&
+            item.stockQuantity! > lowStockThreshold;
+      case MenuStockFilter.untracked:
+        return item.stockQuantity == null;
+    }
   }
 
   bool _matchesSearch(MenuItemModel item, String query) {
@@ -72,6 +104,7 @@ class MenuState {
     String? error,
     bool clearError = false,
     bool? showOnlyAvailable,
+    MenuStockFilter? stockFilter,
   }) {
     return MenuState(
       items: items ?? this.items,
@@ -83,11 +116,35 @@ class MenuState {
       isLoading: isLoading ?? this.isLoading,
       error: clearError ? null : (error ?? this.error),
       showOnlyAvailable: showOnlyAvailable ?? this.showOnlyAvailable,
+      stockFilter: stockFilter ?? this.stockFilter,
     );
   }
 
   /// Cached getter - no computation on access
   List<MenuItemModel> get filteredItems => _filteredItems;
+
+  bool get hasActiveFilters =>
+      selectedCategoryId != null ||
+      searchQuery.trim().isNotEmpty ||
+      stockFilter != MenuStockFilter.all;
+
+  int get outOfStockCount => items
+      .where((item) => _matchesStockFilter(item, MenuStockFilter.outOfStock))
+      .length;
+
+  int get lowStockCount => items
+      .where((item) => _matchesStockFilter(item, MenuStockFilter.lowStock))
+      .length;
+
+  int get inStockCount => items
+      .where((item) => _matchesStockFilter(item, MenuStockFilter.inStock))
+      .length;
+
+  int get untrackedCount => items
+      .where((item) => _matchesStockFilter(item, MenuStockFilter.untracked))
+      .length;
+
+  int get trackedCount => items.where((item) => item.stockQuantity != null).length;
 
   /// Get item count for a category (still computed but only called occasionally)
   int getItemCountForCategory(String categoryId) {
@@ -233,6 +290,20 @@ class MenuNotifier extends Notifier<MenuState> {
     state = state.copyWith(showOnlyAvailable: !state.showOnlyAvailable);
   }
 
+  /// Set General Market stock status filter
+  void setStockFilter(MenuStockFilter filter) {
+    state = state.copyWith(stockFilter: filter);
+  }
+
+  /// Clear category, search, and stock filters
+  void clearFilters() {
+    state = state.copyWith(
+      clearSelectedCategory: true,
+      searchQuery: '',
+      stockFilter: MenuStockFilter.all,
+    );
+  }
+
   /// Add a new menu item
   Future<void> addItem(MenuItemModel item) async {
     final generation = SessionLifecycle.instance.generation;
@@ -259,7 +330,9 @@ class MenuNotifier extends Notifier<MenuState> {
         if (item.imageUrl != null) 'image': item.imageUrl,
         'ingredients': item.ingredients.join(', '),
         'is_available': item.isAvailable,
-        if (item.stockQuantity != null) 'stock_quantity': item.stockQuantity,
+        if (ref.read(selectedRestaurantProvider)?.isGeneralMarket == true ||
+            item.stockQuantity != null)
+          'stock_quantity': item.stockQuantity,
         'preparation_time': item.preparationTime,
         if (item.customizations.isNotEmpty)
           'customizations': item.customizations
@@ -327,7 +400,9 @@ class MenuNotifier extends Notifier<MenuState> {
         'image': item.imageUrl,
         'ingredients': item.ingredients.join(', '),
         'is_available': item.isAvailable,
-        if (item.stockQuantity != null) 'stock_quantity': item.stockQuantity,
+        if (ref.read(selectedRestaurantProvider)?.isGeneralMarket == true ||
+            item.stockQuantity != null)
+          'stock_quantity': item.stockQuantity,
         'preparation_time': item.preparationTime,
         if (item.customizations.isNotEmpty)
           'customizations': item.customizations
@@ -434,16 +509,19 @@ class MenuNotifier extends Notifier<MenuState> {
   }
 
   /// Adjust General Market item `stock_quantity` via PATCH without modifying manual `is_available`.
-  Future<bool> adjustItemStock(String itemId, int nextQuantity) async {
+  /// Pass `null` to clear tracking (unlimited stock).
+  Future<bool> adjustItemStock(String itemId, int? nextQuantity) async {
     final generation = SessionLifecycle.instance.generation;
     final restaurantId = ref.read(selectedRestaurantIdProvider);
     if (!ref.mounted ||
         !SessionLifecycle.instance.isAuthenticated(generation)) {
       return false;
     }
-    final clamped = nextQuantity < 0 ? 0 : nextQuantity;
+    final payloadValue = nextQuantity == null
+        ? null
+        : (nextQuantity < 0 ? 0 : nextQuantity);
     final result = await _repository.patchMenuItem(itemId, {
-      'stock_quantity': clamped,
+      'stock_quantity': payloadValue,
     });
     if (!ref.mounted ||
         !SessionLifecycle.instance.isAuthenticated(generation) ||

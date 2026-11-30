@@ -138,7 +138,8 @@
     "home": "Heem",
     "orders": "Bestellungen",
     "menu": "Menü",
-    "profile": "Profil"
+    "profile": "Profil",
+    "catalog": "Katalog"
   },
   "orders": {
     "title": "Bestellungen",
@@ -491,7 +492,18 @@
     "attachments": "Clients-Bäilagen",
     "paidViaGiftCard": "Mat Kaddoskaart bezuelt",
     "cardDue": "Rescht per Kaart",
-    "cashDue": "Rescht boer"
+    "cashDue": "Rescht boer",
+    "pickupCounterNote": "De Client hëlt d'Bestellung am Buttek of — kee Liwwerant néideg.",
+    "pickupLocation": "Ofhuelplaz",
+    "filterPickup": "Ofhuelung",
+    "filterAttachments": "Unhäng",
+    "attachmentsCount": "{count} Unhäng",
+    "attachmentSingle": "1 Unhang",
+    "attachmentImageHint": "Bild · Tippen fir ze vergréisseren",
+    "attachmentPdfHint": "PDF-Dokument · Tippen fir opzemaachen",
+    "changeRequestPendingShort": "Waart op Zoustëmmung",
+    "proposedTotal": "Proposéierten Total",
+    "giftCardAppliedShort": "Cadeaukaart"
   },
   "address": {
     "search": "Adress sichen...",
@@ -586,7 +598,29 @@
     "viewItem": "Artikel gesinn",
     "swipeToDelete": "Fir ze läschen wëschen",
     "stockQuantity": "Lagerbestand",
-    "outOfStock": "Ausverkaaft (0)"
+    "outOfStock": "Ausverkaaft (0)",
+    "catalogTitle": "Produkter & Stock",
+    "addProduct": "Produkt derbäisetzen",
+    "editProduct": "Produkt beaarbechten",
+    "searchHint": "Produkter oder Zutaten sichen...",
+    "stockAll": "All",
+    "stockInStock": "Op Lager",
+    "stockLowStock": "Wéineg Stock",
+    "stockOutOfStockShort": "Ausverkaaft",
+    "stockUnlimited": "Onbegrenzt",
+    "stockLeft": "Nach {count}",
+    "inventoryHealth": "Lageriwwersiicht",
+    "trackStock": "Stockquantitéit verfollegen",
+    "trackStockHelper": "Gëtt bei Bestellungen automatesch ofgezunn. Bei 0: Ausverkaaft.",
+    "editStockTitle": "Stock aktualiséieren",
+    "setUnlimited": "Onbegrenzt setzen",
+    "markOutOfStock": "Op 0 setzen",
+    "updateStock": "Stock späicheren",
+    "stockUntrackedNote": "Net verfollegt — onbegrenzt verfügbar",
+    "stockAutoDeductNote": "Gëtt bei Clientsbestellungen automatesch ofgezunn. Bei 0 ausverkaaft.",
+    "clearFilters": "Filteren läschen",
+    "packingTimeOptional": "Pak- / Virbereedungszäit",
+    "ingredientsOptional": "Zutaten / Detailer (Optional)"
   },
   "coupons": {
     "title": "Couponen",
@@ -1560,7 +1594,11 @@
     "storeType": "Buttekstyp",
     "typeRestaurant": "Restaurant",
     "typeGeneralMarket": "Epicerie / Supermarché",
-    "minOrderAmount": "Mindestbestellwäert (Artikelen-Zwëschesumm)"
+    "minOrderAmount": "Mindestbestellwäert (Artikelen-Zwëschesumm)",
+    "restaurantDesc": "Menu, Zäit fir d'Zoubereedung & Liwwerung",
+    "generalMarketDesc": "Lagerbestand, Clientelëschten & Ofhuelung",
+    "minOrderHelper": "Mindestbetrag fir Artikelen beim Bezuelen. 0.00 fir kee Minimum.",
+    "storeSettings": "Butteksastellungen"
   },
   "monthlyExports": {
     "title": "Méintlech Rapporte (PDF)",
@@ -1573,6 +1611,11 @@
     "downloadFailed": "De méintleche PDF-Rapport konnt net opgemaach ginn.",
     "statusCompleted": "Ofgeschloss",
     "statusPending": "Am Gaang",
-    "statusFailed": "Feelgeschloen"
+    "statusFailed": "Feelgeschloen",
+    "statements": "Rapporten",
+    "grossTotal": "Bruttototal",
+    "deliveryOrders": "{count} Liwwerung",
+    "pickupOrders": "{count} Ofhuelung",
+    "clearFilters": "Läschen"
   }
 }

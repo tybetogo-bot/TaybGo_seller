@@ -16,6 +16,7 @@ import '../../../menu/presentation/widgets/image_picker_widget.dart';
 import '../../../restaurant/application/restaurant_state.dart';
 import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../application/user_profile_notifier.dart';
+import '../widgets/store_type_selector.dart';
 
 /// Unified seller and restaurant edit page.
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -291,42 +292,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ],
                           ),
                           SizedBox(height: 14.h),
-                          DropdownButtonFormField<String>(
-                            key: ValueKey(
-                              'edit-profile-store-type-$_storeType',
-                            ),
-                            isExpanded: true,
-                            initialValue: _storeType,
-                            decoration: InputDecoration(
-                              labelText: 'store.storeType'.tr,
-                              filled: true,
-                              fillColor: isDark
-                                  ? DarkColors.background
-                                  : LightColors.background,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12.r),
-                              ),
-                            ),
-                            items: [
-                              DropdownMenuItem(
-                                value: 'RESTAURANT',
-                                child: Text('store.typeRestaurant'.tr),
-                              ),
-                              DropdownMenuItem(
-                                value: 'GENERAL_MARKET',
-                                child: Text('store.typeGeneralMarket'.tr),
-                              ),
-                            ],
+                          StoreTypeSelector(
+                            value: _storeType,
+                            isDark: isDark,
                             onChanged: (value) {
-                              if (value != null) {
-                                setState(() {
-                                  _storeType = value;
-                                  _hasUserEditedRestaurant = true;
-                                });
-                              }
+                              setState(() {
+                                _storeType = value;
+                                _hasUserEditedRestaurant = true;
+                              });
                             },
                           ),
-                          SizedBox(height: 12.h),
+                          SizedBox(height: 14.h),
                           _EditableField(
                             label: 'store.minOrderAmount'.tr,
                             controller: _minOrderController,
@@ -335,6 +311,20 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               decimal: true,
                             ),
                             hintText: '0.00',
+                            prefixText: '€ ',
+                          ),
+                          SizedBox(height: 6.h),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              'store.minOrderHelper'.tr,
+                              style: TextStyle(
+                                fontSize: 11.5.sp,
+                                color: isDark
+                                    ? DarkColors.textSecondary
+                                    : LightColors.textSecondary,
+                              ),
+                            ),
                           ),
                           SizedBox(height: 14.h),
                           _ToggleRow(
@@ -1216,6 +1206,7 @@ class _EditableField extends StatelessWidget {
     this.suffixIcon,
     this.textDirection,
     this.hintText,
+    this.prefixText,
   });
 
   final String label;
@@ -1228,6 +1219,7 @@ class _EditableField extends StatelessWidget {
   final IconData? suffixIcon;
   final ui.TextDirection? textDirection;
   final String? hintText;
+  final String? prefixText;
 
   @override
   Widget build(BuildContext context) {
@@ -1241,6 +1233,7 @@ class _EditableField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         hintText: hintText,
+        prefixText: prefixText,
         filled: true,
         fillColor: isDark ? DarkColors.background : LightColors.background,
         contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),

@@ -15,7 +15,9 @@ import 'package:teybatseller/core/network/user_api.dart';
 import 'package:teybatseller/core/providers/providers.dart';
 import 'package:teybatseller/core/services/session_lifecycle.dart';
 import 'package:teybatseller/features/auth/application/auth_state.dart';
+import 'package:teybatseller/features/menu/application/menu_notifier.dart';
 import 'package:teybatseller/features/menu/data/models/menu_item_model.dart';
+import 'package:teybatseller/features/menu/presentation/screens/menu_screen.dart';
 import 'package:teybatseller/features/monthly_exports/application/monthly_exports_notifier.dart';
 import 'package:teybatseller/features/monthly_exports/presentation/monthly_exports_screen.dart';
 import 'package:teybatseller/features/orders/application/orders_notifier.dart';
@@ -25,6 +27,7 @@ import 'package:teybatseller/features/orders/presentation/screens/order_details_
 import 'package:teybatseller/features/orders/presentation/widgets/animated_order_card.dart';
 import 'package:teybatseller/features/profile/application/user_profile_notifier.dart';
 import 'package:teybatseller/features/profile/presentation/screens/profile_screen.dart';
+import 'package:teybatseller/features/profile/presentation/widgets/store_type_selector.dart';
 import 'package:teybatseller/features/restaurant/application/restaurant_state.dart';
 import 'package:teybatseller/features/restaurant/data/models/restaurant_model.dart';
 
@@ -98,6 +101,18 @@ class _SeededRestaurantNotifier extends RestaurantNotifier {
 
   @override
   Future<void> fetchRestaurantById(String id) async {}
+}
+
+class _SeededMenuNotifier extends MenuNotifier {
+  _SeededMenuNotifier(this._initial);
+
+  final MenuState _initial;
+
+  @override
+  MenuState build() => _initial;
+
+  @override
+  Future<void> refresh() async {}
 }
 
 class _MutableRestaurantIdNotifier extends Notifier<String?> {
@@ -979,6 +994,7 @@ void main() {
               restaurantProvider.overrideWith(
                 () => _SeededRestaurantNotifier(market),
               ),
+              menuProvider.overrideWith(() => _SeededMenuNotifier(MenuState())),
               ordersProvider.overrideWith(() => _SeededOrdersNotifier(const [])),
             ],
             child: ScreenUtilInit(
@@ -994,6 +1010,231 @@ void main() {
           find.text('${'coupons.minOrderPrice'.tr}: €15.00'),
           findsOneWidget,
         );
+      },
+    );
+
+    test('MenuState stock filtering and counts separate stock buckets', () {
+      const items = [
+        MenuItemModel(
+          id: '1',
+          name: 'Empty Item',
+          price: 4.5,
+          categoryId: 'cat1',
+          stockQuantity: 0,
+          isOutOfStock: true,
+        ),
+        MenuItemModel(
+          id: '2',
+          name: 'Low Stock Item',
+          price: 8.0,
+          categoryId: 'cat1',
+          stockQuantity: 3,
+        ),
+        MenuItemModel(
+          id: '3',
+          name: 'Well Stocked Item',
+          price: 12.0,
+          categoryId: 'cat1',
+          stockQuantity: 20,
+        ),
+        MenuItemModel(
+          id: '4',
+          name: 'Unlimited Bag',
+          price: 0.5,
+          categoryId: 'cat1',
+          stockQuantity: null,
+        ),
+      ];
+
+      final base = MenuState(items: items);
+      expect(base.outOfStockCount, 1);
+      expect(base.lowStockCount, 1);
+      expect(base.inStockCount, 1);
+      expect(base.untrackedCount, 1);
+      expect(base.trackedCount, 3);
+      expect(base.filteredItems, hasLength(4));
+
+      expect(
+        base.copyWith(stockFilter: MenuStockFilter.outOfStock).filteredItems.map((i) => i.id),
+        ['1'],
+      );
+      expect(
+        base.copyWith(stockFilter: MenuStockFilter.lowStock).filteredItems.map((i) => i.id),
+        ['2'],
+      );
+      expect(
+        base.copyWith(stockFilter: MenuStockFilter.inStock).filteredItems.map((i) => i.id),
+        ['3'],
+      );
+      expect(
+        base.copyWith(stockFilter: MenuStockFilter.untracked).filteredItems.map((i) => i.id),
+        ['4'],
+      );
+    });
+
+    testWidgets(
+      'StoreTypeSelector switches between RESTAURANT and GENERAL_MARKET',
+      (tester) async {
+        String selected = 'RESTAURANT';
+        await tester.pumpWidget(
+          ScreenUtilInit(
+            designSize: const Size(390, 844),
+            builder: (_, _) => MaterialApp(
+              home: Scaffold(
+                body: StatefulBuilder(
+                  builder: (context, setState) => StoreTypeSelector(
+                    value: selected,
+                    isDark: false,
+                    onChanged: (next) => setState(() => selected = next),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(selected, 'RESTAURANT');
+        await tester.tap(find.byKey(const ValueKey('store-type-card-GENERAL_MARKET')));
+        await tester.pumpAndSettle();
+        expect(selected, 'GENERAL_MARKET');
+
+        await tester.tap(find.byKey(const ValueKey('store-type-card-RESTAURANT')));
+        await tester.pumpAndSettle();
+        expect(selected, 'RESTAURANT');
+      },
+    );
+
+    testWidgets(
+      'AnimatedOrderCard shows pickup, attachments count, and pending approval pills',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final order = OrderModel.fromJson({
+          'id': 99,
+          'created_at': '2026-11-30T10:00:00Z',
+          'order_type': 'FOOD',
+          'fulfillment_type': 'PICKUP',
+          'status': 'PENDING',
+          'is_paid': false,
+          'subtotal_amount': '22.00',
+          'total_amount': '22.00',
+          'seller_total_amount': '22.00',
+          'has_pending_change_request': true,
+          'attachments': [
+            {'id': 'a1', 'original_filename': 'list.jpg', 'mime_type': 'image/jpeg'},
+            {'id': 'a2', 'original_filename': 'rx.pdf', 'mime_type': 'application/pdf'},
+          ],
+          'items': const <Map<String, dynamic>>[],
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              ordersProvider.overrideWith(() => _SeededOrdersNotifier([order])),
+              selectedRestaurantProvider.overrideWithValue(
+                const RestaurantModel(
+                  id: '12',
+                  name: 'Vienna Biomarkt',
+                  storeType: 'GENERAL_MARKET',
+                ),
+              ),
+            ],
+            child: ScreenUtilInit(
+              designSize: const Size(390, 844),
+              builder: (_, _) => MaterialApp(
+                home: Scaffold(
+                  body: SingleChildScrollView(
+                    child: AnimatedOrderCard(order: order, onTap: () {}),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.text('orders.inStorePickup'.tr), findsOneWidget);
+        expect(
+          find.text('orders.attachmentsCount'.trParams({'count': '2'})),
+          findsOneWidget,
+        );
+        expect(find.text('orders.changeRequestPendingShort'.tr), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'MenuScreen renders search field and General Market stock filter strip',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        const market = RestaurantModel(
+          id: '12',
+          name: 'Vienna Biomarkt',
+          storeType: 'GENERAL_MARKET',
+        );
+        final menu = MenuState(
+          items: [
+            MenuItemModel(
+              id: '1',
+              name: 'Organic Milk',
+              price: 2.5,
+              categoryId: 'c1',
+              stockQuantity: 0,
+              isOutOfStock: true,
+            ),
+            MenuItemModel(
+              id: '2',
+              name: 'Olive Oil',
+              price: 9.0,
+              categoryId: 'c1',
+              stockQuantity: 3,
+            ),
+            MenuItemModel(
+              id: '3',
+              name: 'Tote Bag',
+              price: 1.0,
+              categoryId: 'c1',
+              stockQuantity: null,
+            ),
+          ],
+          categories: [CategoryModel(id: 'c1', name: 'Groceries')],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              restaurantProvider.overrideWith(
+                () => _SeededRestaurantNotifier(market),
+              ),
+              menuProvider.overrideWith(() => _SeededMenuNotifier(menu)),
+            ],
+            child: ScreenUtilInit(
+              designSize: const Size(390, 844),
+              builder: (_, _) => const MaterialApp(home: MenuScreen()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('menu-search-input')), findsOneWidget);
+        expect(find.text('menu.catalogTitle'.tr), findsOneWidget);
+        expect(
+          find.text('${'menu.stockOutOfStockShort'.tr} (1)'),
+          findsOneWidget,
+        );
+        expect(find.text('${'menu.stockLowStock'.tr} (1)'), findsOneWidget);
+        expect(find.text('${'menu.stockUnlimited'.tr} (1)'), findsOneWidget);
       },
     );
   });

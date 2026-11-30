@@ -138,7 +138,8 @@
     "home": "Koti",
     "orders": "Tilaukset",
     "menu": "Menu",
-    "profile": "Profiili"
+    "profile": "Profiili",
+    "catalog": "Tuotteet"
   },
   "orders": {
     "title": "Tilaukset",
@@ -491,7 +492,18 @@
     "attachments": "Asiakkaan liitteet",
     "paidViaGiftCard": "Maksettu lahjakortilla",
     "cardDue": "Kortilla maksettava",
-    "cashDue": "Käteisellä maksettava"
+    "cashDue": "Käteisellä maksettava",
+    "pickupCounterNote": "Asiakas noutaa myymälästä — kuljettajaa ei tarvita.",
+    "pickupLocation": "Noutopaikka",
+    "filterPickup": "Nouto",
+    "filterAttachments": "Liitteet",
+    "attachmentsCount": "{count} liitettä",
+    "attachmentSingle": "1 liite",
+    "attachmentImageHint": "Kuva · Napauta suurentaaksesi",
+    "attachmentPdfHint": "PDF-dokumentti · Napauta avataksesi",
+    "changeRequestPendingShort": "Odottaa hyväksyntää",
+    "proposedTotal": "Ehdotettu summa",
+    "giftCardAppliedShort": "Lahjakortti"
   },
   "address": {
     "search": "Hae osoitetta...",
@@ -586,7 +598,29 @@
     "viewItem": "Näytä tuote",
     "swipeToDelete": "Pyyhkäise poistaaksesi",
     "stockQuantity": "Varastomäärä",
-    "outOfStock": "Loppu varastosta (0)"
+    "outOfStock": "Loppu varastosta (0)",
+    "catalogTitle": "Tuotteet & Varasto",
+    "addProduct": "Lisää tuote",
+    "editProduct": "Muokkaa tuotetta",
+    "searchHint": "Hae tuotteita tai ainesosia...",
+    "stockAll": "Kaikki",
+    "stockInStock": "Varastossa",
+    "stockLowStock": "Vähissä",
+    "stockOutOfStockShort": "Loppu",
+    "stockUnlimited": "Rajoittamaton",
+    "stockLeft": "{count} jäljellä",
+    "inventoryHealth": "Varastotilanne",
+    "trackStock": "Seuraa varastomäärää",
+    "trackStockHelper": "Vähentyy automaattisesti tilauksista. Arvolla 0 näkyy Loppu.",
+    "editStockTitle": "Päivitä saldo",
+    "setUnlimited": "Aseta rajoittamattomaksi",
+    "markOutOfStock": "Aseta 0 (Loppu)",
+    "updateStock": "Päivitä saldo",
+    "stockUntrackedNote": "Ei seurantaa — rajoittamaton saatavuus",
+    "stockAutoDeductNote": "Vähentyy automaattisesti asiakastilauksissa. Arvolla 0 loppu.",
+    "clearFilters": "Tyhjennä suodattimet",
+    "packingTimeOptional": "Pakkaus- / valmistusaika",
+    "ingredientsOptional": "Ainesosat / Tiedot (Valinnainen)"
   },
   "coupons": {
     "title": "Kupongit",
@@ -1560,7 +1594,11 @@
     "storeType": "Myymälätyyppi",
     "typeRestaurant": "Ravintola",
     "typeGeneralMarket": "Ruokakauppa / Supermarket",
-    "minOrderAmount": "Vähimmäistilaussumma (tuotteiden välisumma)"
+    "minOrderAmount": "Vähimmäistilaussumma (tuotteiden välisumma)",
+    "restaurantDesc": "Ruokalista, valmistusaika ja toimitus",
+    "generalMarketDesc": "Varastosaldo, ostoslistat ja nouto",
+    "minOrderHelper": "Vähimmäistuotesumma kassalla. Aseta 0.00, jos ei rajaa.",
+    "storeSettings": "Myymäläasetukset"
   },
   "monthlyExports": {
     "title": "Kuukausiraportit (PDF)",
@@ -1573,6 +1611,11 @@
     "downloadFailed": "Kuukausittaista PDF-raporttia ei voitu avata.",
     "statusCompleted": "Valmis",
     "statusPending": "Odottaa",
-    "statusFailed": "Epäonnistui"
+    "statusFailed": "Epäonnistui",
+    "statements": "Raportit",
+    "grossTotal": "Bruttosumma",
+    "deliveryOrders": "{count} toimitus",
+    "pickupOrders": "{count} nouto",
+    "clearFilters": "Tyhjennä"
   }
 }

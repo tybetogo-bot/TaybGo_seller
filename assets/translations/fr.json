@@ -137,7 +137,8 @@
     "home": "Accueil",
     "orders": "Commandes",
     "menu": "Menu",
-    "profile": "Profil"
+    "profile": "Profil",
+    "catalog": "Catalogue"
   },
   "orders": {
     "title": "Commandes",
@@ -492,7 +493,18 @@
     "attachments": "Pièces jointes client",
     "paidViaGiftCard": "Payé par carte cadeau",
     "cardDue": "Reste par carte",
-    "cashDue": "Reste en espèces"
+    "cashDue": "Reste en espèces",
+    "pickupCounterNote": "Le client retire cette commande en magasin — aucun livreur requis.",
+    "pickupLocation": "Lieu de retrait",
+    "filterPickup": "Retrait",
+    "filterAttachments": "Pièces jointes",
+    "attachmentsCount": "{count} pièces jointes",
+    "attachmentSingle": "1 pièce jointe",
+    "attachmentImageHint": "Image · Toucher pour zoomer",
+    "attachmentPdfHint": "Document PDF · Toucher pour ouvrir",
+    "changeRequestPendingShort": "Accord en attente",
+    "proposedTotal": "Total proposé",
+    "giftCardAppliedShort": "Carte cadeau"
   },
   "address": {
     "search": "Rechercher...",
@@ -587,7 +599,29 @@
     "viewItem": "Voir article",
     "swipeToDelete": "Glisser pour supprimer",
     "stockQuantity": "Quantité en stock",
-    "outOfStock": "Rupture de stock (0)"
+    "outOfStock": "Rupture de stock (0)",
+    "catalogTitle": "Produits & Stock",
+    "addProduct": "Ajouter un produit",
+    "editProduct": "Modifier le produit",
+    "searchHint": "Rechercher des produits ou ingrédients...",
+    "stockAll": "Tous",
+    "stockInStock": "En stock",
+    "stockLowStock": "Stock faible",
+    "stockOutOfStockShort": "Rupture",
+    "stockUnlimited": "Illimité",
+    "stockLeft": "{count} restants",
+    "inventoryHealth": "État du stock",
+    "trackStock": "Suivre la quantité en stock",
+    "trackStockHelper": "Déduit automatiquement à chaque commande. À 0, affiché en rupture.",
+    "editStockTitle": "Mettre à jour le stock",
+    "setUnlimited": "Définir illimité",
+    "markOutOfStock": "Mettre 0 (Rupture)",
+    "updateStock": "Mettre à jour",
+    "stockUntrackedNote": "Non suivi — disponibilité illimitée",
+    "stockAutoDeductNote": "Déduit automatiquement sur les commandes. À 0, indiqué en rupture.",
+    "clearFilters": "Effacer les filtres",
+    "packingTimeOptional": "Temps de préparation / colisage",
+    "ingredientsOptional": "Ingrédients / Détails (Optionnel)"
   },
   "coupons": {
     "title": "Coupons",
@@ -1561,7 +1595,11 @@
     "storeType": "Type de commerce",
     "typeRestaurant": "Restaurant",
     "typeGeneralMarket": "Supermarché / Épicerie",
-    "minOrderAmount": "Commande minimum (sous-total des articles)"
+    "minOrderAmount": "Commande minimum (sous-total des articles)",
+    "restaurantDesc": "Menu, temps de préparation et livraison",
+    "generalMarketDesc": "Stock produits, listes clients et retrait",
+    "minOrderHelper": "Sous-total minimum requis au paiement. Mettre 0.00 sans minimum.",
+    "storeSettings": "Paramètres du magasin"
   },
   "monthlyExports": {
     "title": "Rapports mensuels (PDF)",
@@ -1574,6 +1612,11 @@
     "downloadFailed": "Impossible d'ouvrir le rapport PDF mensuel.",
     "statusCompleted": "Terminé",
     "statusPending": "En cours",
-    "statusFailed": "Échoué"
+    "statusFailed": "Échoué",
+    "statements": "Relevés",
+    "grossTotal": "Total brut",
+    "deliveryOrders": "{count} livraison",
+    "pickupOrders": "{count} retrait",
+    "clearFilters": "Effacer"
   }
 }

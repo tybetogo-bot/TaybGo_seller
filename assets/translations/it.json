@@ -138,7 +138,8 @@
     "home": "Home",
     "orders": "Ordini",
     "menu": "Menu",
-    "profile": "Profilo"
+    "profile": "Profilo",
+    "catalog": "Catalogo"
   },
   "orders": {
     "title": "Ordini",
@@ -491,7 +492,18 @@
     "attachments": "Allegati del cliente",
     "paidViaGiftCard": "Pagato con carta regalo",
     "cardDue": "Residuo con carta",
-    "cashDue": "Residuo in contanti"
+    "cashDue": "Residuo in contanti",
+    "pickupCounterNote": "Il cliente ritira in negozio — nessun corriere richiesto.",
+    "pickupLocation": "Punto di ritiro",
+    "filterPickup": "Ritiro",
+    "filterAttachments": "Allegati",
+    "attachmentsCount": "{count} allegati",
+    "attachmentSingle": "1 allegato",
+    "attachmentImageHint": "Immagine · Tocca per ingrandire",
+    "attachmentPdfHint": "Documento PDF · Tocca per aprire",
+    "changeRequestPendingShort": "In attesa di approvazione",
+    "proposedTotal": "Totale proposto",
+    "giftCardAppliedShort": "Buono regalo"
   },
   "address": {
     "search": "Cerca indirizzo...",
@@ -586,7 +598,29 @@
     "viewItem": "Vedi articolo",
     "swipeToDelete": "Scorri per eliminare",
     "stockQuantity": "Quantità in magazzino",
-    "outOfStock": "Esaurito (0)"
+    "outOfStock": "Esaurito (0)",
+    "catalogTitle": "Prodotti e Scorte",
+    "addProduct": "Aggiungi prodotto",
+    "editProduct": "Modifica prodotto",
+    "searchHint": "Cerca prodotti o ingredienti...",
+    "stockAll": "Tutti",
+    "stockInStock": "Disponibile",
+    "stockLowStock": "Scorta bassa",
+    "stockOutOfStockShort": "Esaurito",
+    "stockUnlimited": "Illimitato",
+    "stockLeft": "{count} rimasti",
+    "inventoryHealth": "Stato inventario",
+    "trackStock": "Traccia quantità in stock",
+    "trackStockHelper": "Scalato automaticamente agli ordini. A 0 risulta Esaurito.",
+    "editStockTitle": "Aggiorna scorta",
+    "setUnlimited": "Imposta illimitato",
+    "markOutOfStock": "Imposta 0 (Esaurito)",
+    "updateStock": "Aggiorna scorta",
+    "stockUntrackedNote": "Non tracciato — disponibilità illimitata",
+    "stockAutoDeductNote": "Scalato automaticamente sugli ordini. A 0 appare Esaurito.",
+    "clearFilters": "Cancella filtri",
+    "packingTimeOptional": "Tempo di imballaggio / prep.",
+    "ingredientsOptional": "Ingredienti / Dettagli (Opzionale)"
   },
   "coupons": {
     "title": "Coupon",
@@ -1560,7 +1594,11 @@
     "storeType": "Tipo di negozio",
     "typeRestaurant": "Ristorante",
     "typeGeneralMarket": "Alimentari / Supermercato",
-    "minOrderAmount": "Importo minimo ordine (subtotale articoli)"
+    "minOrderAmount": "Importo minimo ordine (subtotale articoli)",
+    "restaurantDesc": "Menu, tempi di preparazione e consegna",
+    "generalMarketDesc": "Inventario prodotti, liste clienti e ritiro",
+    "minOrderHelper": "Subtotale minimo richiesto al checkout. Imposta 0.00 per nessun minimo.",
+    "storeSettings": "Impostazioni negozio"
   },
   "monthlyExports": {
     "title": "Report mensili (PDF)",
@@ -1573,6 +1611,11 @@
     "downloadFailed": "Impossibile aprire il report PDF mensile.",
     "statusCompleted": "Completato",
     "statusPending": "In sospeso",
-    "statusFailed": "Non riuscito"
+    "statusFailed": "Non riuscito",
+    "statements": "Estratti",
+    "grossTotal": "Totale lordo",
+    "deliveryOrders": "{count} consegna",
+    "pickupOrders": "{count} ritiro",
+    "clearFilters": "Cancella"
   }
 }

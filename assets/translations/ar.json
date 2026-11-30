@@ -137,7 +137,8 @@
     "home": "الرئيسية",
     "orders": "الطلبات",
     "menu": "القائمة",
-    "profile": "الملف الشخصي"
+    "profile": "الملف الشخصي",
+    "catalog": "المنتجات"
   },
   "orders": {
     "title": "الطلبات",
@@ -490,7 +491,18 @@
     "attachments": "مرفقات العميل",
     "paidViaGiftCard": "مدفوع ببطاقة هدية",
     "cardDue": "المتبقي بالبطاقة",
-    "cashDue": "المتبقي نقداً"
+    "cashDue": "المتبقي نقداً",
+    "pickupCounterNote": "يستلم العميل هذا الطلب من المتجر — لا يتطلب إرسال سائق.",
+    "pickupLocation": "موقع الاستلام",
+    "filterPickup": "استلام من المتجر",
+    "filterAttachments": "مرفقات",
+    "attachmentsCount": "{count} مرفقات",
+    "attachmentSingle": "مرفق واحد",
+    "attachmentImageHint": "صورة · اضغط للتكبير",
+    "attachmentPdfHint": "ملف PDF · اضغط للفتح",
+    "changeRequestPendingShort": "بانتظار الموافقة",
+    "proposedTotal": "الإجمالي المقترح",
+    "giftCardAppliedShort": "بطاقة هدية"
   },
   "address": {
     "search": "بحث...",
@@ -585,7 +597,29 @@
     "viewItem": "عرض العنصر",
     "swipeToDelete": "اسحب للحذف",
     "stockQuantity": "كمية المخزون",
-    "outOfStock": "نفد المخزون (0)"
+    "outOfStock": "نفد المخزون (0)",
+    "catalogTitle": "المنتجات والمخزون",
+    "addProduct": "إضافة منتج",
+    "editProduct": "تعديل منتج",
+    "searchHint": "ابحث عن المنتجات أو المكونات...",
+    "stockAll": "الكل",
+    "stockInStock": "متوفر",
+    "stockLowStock": "مخزون منخفض",
+    "stockOutOfStockShort": "نفد المخزون",
+    "stockUnlimited": "غير محدود",
+    "stockLeft": "متبقي {count}",
+    "inventoryHealth": "حالة المخزون",
+    "trackStock": "تتبع كمية المخزون",
+    "trackStockHelper": "يُخصم المخزون تلقائياً مع الطلبات. عند 0 يظهر نفد المخزون.",
+    "editStockTitle": "تحديث المخزون",
+    "setUnlimited": "تعيين غير محدود",
+    "markOutOfStock": "تعيين 0 (نفد)",
+    "updateStock": "تحديث المخزون",
+    "stockUntrackedNote": "غير متتبع — متاح بكمية غير محدودة",
+    "stockAutoDeductNote": "يُخصم تلقائياً عند طلبات العملاء. عند 0 يظهر للعملاء غير متوفر.",
+    "clearFilters": "مسح الفلاتر",
+    "packingTimeOptional": "وقت التجهيز / التغليف",
+    "ingredientsOptional": "المكونات / التفاصيل (اختياري)"
   },
   "coupons": {
     "title": "الكوبونات",
@@ -1738,7 +1772,11 @@
     "storeType": "نوع المتجر",
     "typeRestaurant": "مطعم",
     "typeGeneralMarket": "سوبرماركت / بقالة عامة",
-    "minOrderAmount": "الحد الأدنى للطلب (مجموع الأصناف فقط)"
+    "minOrderAmount": "الحد الأدنى للطلب (مجموع الأصناف فقط)",
+    "restaurantDesc": "قائمة الطعام، أوقات التحضير والتوصيل",
+    "generalMarketDesc": "مخزون المنتجات، قوائم العملاء والاستلام",
+    "minOrderHelper": "الحد الأدنى لقيمة الأصناف عند الدفع. ضع 0.00 بدون حد أدنى.",
+    "storeSettings": "إعدادات المتجر"
   },
   "monthlyExports": {
     "title": "التقارير الشهرية (PDF)",
@@ -1751,6 +1789,11 @@
     "downloadFailed": "تعذر فتح التقرير الشهري.",
     "statusCompleted": "مكتمل",
     "statusPending": "قيد الإنشاء",
-    "statusFailed": "فشل"
+    "statusFailed": "فشل",
+    "statements": "الكشوفات",
+    "grossTotal": "الإجمالي",
+    "deliveryOrders": "{count} توصيل",
+    "pickupOrders": "{count} استلام",
+    "clearFilters": "مسح"
   }
 }
