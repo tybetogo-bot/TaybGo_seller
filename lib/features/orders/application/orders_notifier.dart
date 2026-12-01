@@ -453,6 +453,7 @@ class OrdersNotifier extends Notifier<OrdersState> {
     String? deliveryInstructions,
     String? reasonCode,
     String? reason,
+    bool allowOutOfStock = false,
   }) async {
     final generation = SessionLifecycle.instance.generation;
     if (!ref.mounted ||
@@ -486,9 +487,56 @@ class OrdersNotifier extends Notifier<OrdersState> {
               orderId,
               items: items,
               idempotencyKey: idempotencyKey,
+              allowOutOfStock: allowOutOfStock,
             ),
       fallbackError: 'orders.incoming.editItemsFailed'.tr,
       failureFallbackErrorKey: 'orders.incoming.editItemsFailed',
+      reconcileOnAmbiguousFailure: true,
+    );
+  }
+
+  /// Apply a pending change request on an unpaid cash order without waiting.
+  Future<bool> overrideChangeRequest(
+    String orderId,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    final generation = SessionLifecycle.instance.generation;
+    if (!ref.mounted ||
+        !SessionLifecycle.instance.isAuthenticated(generation)) {
+      return false;
+    }
+    return _performOrderAction(
+      orderId,
+      () => _repository.overrideChangeRequest(
+        orderId,
+        changeRequestId,
+        reason: reason,
+      ),
+      fallbackError: 'orders.changeRequest.overrideFailed'.tr,
+      reconcileOnAmbiguousFailure: true,
+    );
+  }
+
+  /// Discard a pending or awaiting-payment change request and keep original items.
+  Future<bool> cancelChangeRequest(
+    String orderId,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    final generation = SessionLifecycle.instance.generation;
+    if (!ref.mounted ||
+        !SessionLifecycle.instance.isAuthenticated(generation)) {
+      return false;
+    }
+    return _performOrderAction(
+      orderId,
+      () => _repository.cancelChangeRequest(
+        orderId,
+        changeRequestId,
+        reason: reason,
+      ),
+      fallbackError: 'orders.changeRequest.discardFailed'.tr,
       reconcileOnAmbiguousFailure: true,
     );
   }
@@ -996,10 +1044,17 @@ class OrdersNotifier extends Notifier<OrdersState> {
 
     if (order.allowedActions.isNotEmpty) {
       // Prefer an available forward/domain action even if the backend's list
-      // happens to put a destructive action such as CANCELLED first.
-      const destructiveActions = {'REJECTED', 'CANCELLED'};
+      // happens to put destructive or live-edit actions first.
+      const nonPrimaryActions = {
+        'REJECTED',
+        'CANCELLED',
+        'EDIT',
+        'CHANGE_REQUEST',
+        'DISCARD_CHANGE_REQUEST',
+        'APPLY_CHANGE_OVERRIDE',
+      };
       for (final action in order.allowedActions) {
-        if (!destructiveActions.contains(action.normalizedValue)) {
+        if (!nonPrimaryActions.contains(action.normalizedValue)) {
           return action;
         }
       }

@@ -268,6 +268,61 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
     _schedulePricingPreview();
   }
 
+  List<String> _outOfStockItemNames() {
+    final menuItems = ref.read(menuProvider).items;
+    final quantitiesByMenuItem = <String, int>{};
+    final namesByMenuItem = <String, String>{};
+    for (final orderItem in _orderItems) {
+      quantitiesByMenuItem[orderItem.menuItemId] =
+          (quantitiesByMenuItem[orderItem.menuItemId] ?? 0) +
+          orderItem.quantity;
+      namesByMenuItem[orderItem.menuItemId] = orderItem.name;
+    }
+
+    final flaggedNames = <String>[];
+    for (final entry in quantitiesByMenuItem.entries) {
+      final menuItem = menuItems
+          .where((m) => m.id == entry.key)
+          .firstOrNull;
+      final stock = menuItem?.stockQuantity;
+      if (stock != null && entry.value > stock) {
+        flaggedNames.add(menuItem?.name ?? namesByMenuItem[entry.key] ?? 'Item');
+      }
+    }
+    return flaggedNames;
+  }
+
+  Future<bool> _confirmOutOfStockSubmit(List<String> itemNames) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: AppColors.warningDark),
+            SizedBox(width: 8.w),
+            Expanded(child: Text('createOrder.outOfStockConfirmTitle'.tr)),
+          ],
+        ),
+        content: Text(
+          'createOrder.outOfStockConfirmBody'.trParams({
+            'items': itemNames.join(', '),
+          }),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('common.cancel'.tr),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('createOrder.outOfStockProceed'.tr),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   void _updateItemQuantity(int index, int delta) {
     final item = _orderItems[index];
     final newQty = item.quantity + delta;
@@ -280,13 +335,18 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       final stock = menuItem?.stockQuantity;
       if (stock != null &&
           _selectedQuantityForMenuItem(item.menuItemId) + delta > stock) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('menu.stockLeft'.trParams({'count': '$stock'})),
-            backgroundColor: AppColors.warning,
-          ),
-        );
-        return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'createOrder.outOfStockSelectionWarning'.trParams({
+                  'count': '$stock',
+                }),
+              ),
+              backgroundColor: AppColors.warningDark,
+            ),
+          );
       }
     }
 
@@ -677,6 +737,13 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       if (!proceed || !mounted) return;
     }
 
+    final outOfStockNames = _outOfStockItemNames();
+    final allowOutOfStock = outOfStockNames.isNotEmpty;
+    if (allowOutOfStock) {
+      final proceed = await _confirmOutOfStockSubmit(outOfStockNames);
+      if (!proceed || !mounted) return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
@@ -714,6 +781,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
         notes: _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim(),
+        allowOutOfStock: allowOutOfStock,
       );
 
       // Create the order
@@ -725,8 +793,9 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       setState(() => _isLoading = false);
 
       if (createdOrder != null) {
-        // Refresh the orders list so the new order appears immediately
+        // Refresh orders and catalog stock immediately after order creation.
         ref.read(ordersProvider.notifier).refreshOrders();
+        ref.read(menuProvider.notifier).refresh();
 
         markAsSaved();
         context.pop();
@@ -976,6 +1045,8 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       return null;
     }
 
+    final allowOutOfStock = _outOfStockItemNames().isNotEmpty;
+
     if (_isPickup) {
       return FoodPricePreviewRequest(
         restaurantId: restaurantId,
@@ -986,6 +1057,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
         tip: '0.00',
         couponCode: _selectedCoupon?.code,
         items: _buildCartItems(),
+        allowOutOfStock: allowOutOfStock,
       );
     }
 
@@ -1004,6 +1076,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       items: _buildCartItems(),
       requestedVehicleType: _selectedVehicleType,
       requestedDeliveryType: _selectedVehicleType,
+      allowOutOfStock: allowOutOfStock,
     );
   }
 
@@ -2947,17 +3020,18 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
 
     final remaining = _remainingStock(_selectedItem!);
     if (remaining != null && _quantity > remaining) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            remaining <= 0
-                ? 'menu.outOfStock'.tr
-                : 'menu.stockLeft'.trParams({'count': '$remaining'}),
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'createOrder.outOfStockSelectionWarning'.trParams({
+                'count': '$remaining',
+              }),
+            ),
+            backgroundColor: AppColors.warningDark,
           ),
-          backgroundColor: AppColors.warning,
-        ),
-      );
-      return;
+        );
     }
 
     final item = OrderItemModel(
@@ -3172,12 +3246,10 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
           item: item,
           remainingStock: remaining,
           isDark: isDark,
-          onTap: remaining != null && remaining <= 0
-              ? null
-              : () => setState(() {
-                  _selectedItem = item;
-                  _quantity = 1;
-                }),
+          onTap: () => setState(() {
+            _selectedItem = item;
+            _quantity = 1;
+          }),
         );
       },
     );
@@ -3186,7 +3258,7 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
   Widget _buildSelectedItemDetails(bool isDark) {
     final item = _selectedItem!;
     final remaining = _remainingStock(item);
-    final canIncrement = remaining == null || _quantity < remaining;
+    final exceedsStock = remaining != null && _quantity > remaining;
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: 16.w),
@@ -3357,17 +3429,51 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.add),
-                      onPressed: canIncrement
-                          ? () {
-                              setState(() => _quantity++);
-                            }
-                          : null,
+                      onPressed: () {
+                        setState(() => _quantity++);
+                      },
                     ),
                   ],
                 ),
               ),
             ],
           ),
+          if (exceedsStock) ...[
+            SizedBox(height: 10.h),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(10.w),
+              decoration: BoxDecoration(
+                color: AppColors.warning.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10.r),
+                border: Border.all(
+                  color: AppColors.warningDark.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    size: 16.w,
+                    color: AppColors.warningDark,
+                  ),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: Text(
+                      'createOrder.outOfStockSelectionWarning'.trParams({
+                        'count': '$remaining',
+                      }),
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.warningDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           SizedBox(height: 16.h),
 
@@ -3428,7 +3534,7 @@ class _MenuItemTile extends StatelessWidget {
               ? 'menu.outOfStock'.tr
               : 'menu.stockLeft'.trParams({'count': '$remainingStock'}));
     return Opacity(
-      opacity: isDepleted ? 0.55 : 1.0,
+      opacity: isDepleted ? 0.85 : 1.0,
       child: Card(
         margin: EdgeInsets.only(bottom: 8.h),
         child: ListTile(

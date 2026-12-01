@@ -571,7 +571,38 @@
     "changeRequestSent": "Änderungsanfrage zur Genehmigung an den Kunden gesendet.",
     "pickupNotesHint": "z. B. Abholhinweise für den Tresen oder Verpackung",
     "deliveryNotesHint": "z. B. zweimal klingeln oder an der Rezeption abgeben",
-    "printReceipt": "Beleg drucken"
+    "printReceipt": "Beleg drucken",
+    "changeRequest": {
+      "historyTitle": "Änderungsverlauf der Bestellung",
+      "statusSellerOverride": "Angewendet (Händler-Freigabe)",
+      "statusAccepted": "Vom Kunden akzeptiert",
+      "statusDeclined": "Abgelehnt & Bestellung storniert",
+      "statusCancelled": "Verworfen (Original behalten)",
+      "statusExpired": "Abgelaufen",
+      "originalItems": "Ursprüngliche Artikel",
+      "proposedItems": "Aktualisierte Artikel",
+      "decidedBy": "Entschieden von",
+      "customerNoteLabel": "Kundennotiz",
+      "overrideApplied": "Änderungen auf Barbestellung angewendet.",
+      "overrideFailed": "Änderungsfreigabe fehlgeschlagen.",
+      "discardSuccess": "Ausstehende Änderungen verworfen; Originalartikel behalten.",
+      "discardFailed": "Verwerfen der Änderungen fehlgeschlagen.",
+      "cancelRefundTitle": "Bestellung stornieren & erstatten?",
+      "cancelRefundConfirmPaid": "Diese bezahlte Bestellung wird storniert, eine vollständige Rückerstattung wird eingeleitet und der Bestand wiederhergestellt.",
+      "cancelRefundConfirmUnpaid": "Diese Bestellung wird storniert und der Bestand wiederhergestellt.",
+      "noResponseTitle": "Kunde hat noch nicht geantwortet",
+      "noResponseBody": "Eine vorgeschlagene Bestelländerung wartet noch auf die Antwort des Kunden.",
+      "suggestCallCustomer": "Wir empfehlen, den Kunden zuerst anzurufen, bevor Sie fortfahren.",
+      "cashOverrideWarning": "Da es sich um eine Barzahlung handelt, können Sie die geänderten Artikel und Summe ({totals}) anwenden und fortfahren, die Änderung verwerfen oder stornieren.",
+      "cardMustWaitWarning": "Da per Karte/online bezahlt wurde, muss der Kunde erst zustimmen. Sie können warten, die Änderung verwerfen oder die Bestellung vollständig stornieren und erstatten.",
+      "callCustomer": "Kunden anrufen",
+      "discardKeepOriginal": "Änderung verwerfen",
+      "cancelAndRefund": "Stornieren & Erstatten",
+      "applyOverrideProceed": "Anwenden & Fortfahren",
+      "waitCustomer": "Weiter warten",
+      "proceedResolve": "Fortfahren / Klären",
+      "resolveInDetailsHint": "Kunde hat noch nicht geantwortet. Bitte in den Bestelldetails klären."
+    }
   },
   "address": {
     "search": "Adresse suchen...",
@@ -711,7 +742,12 @@
     "reviewStock": "Bestand prüfen",
     "itemsCount": "{count} Artikel",
     "stockSyncFailed": "Bestandsänderung konnte nicht gespeichert werden. Auf vorherige Menge zurückgesetzt.",
-    "tapPlusToAddFirstItem": "Tippe auf +, um deinen ersten Artikel hinzuzufügen"
+    "tapPlusToAddFirstItem": "Tippe auf +, um deinen ersten Artikel hinzuzufügen",
+    "zeroStockStillAvailable": "0 Bestand · Noch verfügbar",
+    "zeroStockStillAvailableWarning": "Dieser Artikel hat 0 Bestand, ist aber noch als verfügbar markiert. Bestand auffüllen oder auf nicht verfügbar setzen.",
+    "zeroStockAvailableBannerTitle": "Artikel mit 0 Bestand noch verfügbar",
+    "zeroStockAvailableBannerBody": "{count} verfügbare(r) Artikel haben 0 Bestand. Bitte auffüllen oder ausblenden.",
+    "quickRestockTen": "+10 auffüllen"
   },
   "coupons": {
     "title": "Gutscheine",
@@ -1151,7 +1187,11 @@
     "addItem": "Artikel hinzufügen",
     "noMenuItemsFound": "Keine Menüartikel gefunden",
     "addToOrder": "Zur Bestellung hinzufügen",
-    "addToOrderWithPrice": "Zur Bestellung hinzufügen ({price})"
+    "addToOrderWithPrice": "Zur Bestellung hinzufügen ({price})",
+    "outOfStockConfirmTitle": "Mit 0-Bestand-Artikeln fortfahren?",
+    "outOfStockConfirmBody": "Folgende Artikel haben 0 Bestand oder überschreiten den Bestand: {items}. Bestand bleibt bei 0. Trotzdem fortfahren?",
+    "outOfStockProceed": "Trotzdem fortfahren",
+    "outOfStockSelectionWarning": "Niedriger/0 Bestand ({count} übrig). Manuelle Bestellung erlaubt; Bestand bleibt bei 0."
   },
   "router": {
     "pageNotFound": "Seite nicht gefunden",

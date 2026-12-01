@@ -193,6 +193,15 @@ class MenuState {
       )
       .length;
 
+  int get availableOutOfStockCount => items
+      .where(
+        (item) =>
+            item.isAvailable &&
+            item.stockQuantity != null &&
+            item.stockQuantity! <= 0,
+      )
+      .length;
+
   int get lowStockCount => items
       .where(
         (item) => _matchesStockFilter(

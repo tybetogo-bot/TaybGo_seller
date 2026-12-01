@@ -101,18 +101,20 @@ class OrdersApi {
     }
   }
 
-  /// Apply an item-only edit to a pending, pre-payment seller order.
+  /// Apply an item-only edit to a pending or accepted pre-driver seller order.
   /// POST /api/seller/orders/{id}/edit/
   Future<OrderModel> editOrderItems(
     String id, {
     required List<CartItem> items,
     required String idempotencyKey,
+    bool allowOutOfStock = false,
   }) async {
     final response = await _dio.post(
       ApiEndpoints.sellerOrderEdit(id),
       data: {
         'idempotency_key': idempotencyKey,
         'items': items.map((item) => item.toJson()).toList(),
+        if (allowOutOfStock) 'allow_out_of_stock': true,
       },
     );
     return _refreshOrderFromActionResponse(id, response);
@@ -137,6 +139,38 @@ class OrdersApi {
           'delivery_instructions': deliveryInstructions,
         if (reasonCode != null && reasonCode.trim().isNotEmpty)
           'reason_code': reasonCode.trim(),
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
+    return _refreshOrderFromActionResponse(id, response);
+  }
+
+  /// Apply a pending change request on an unpaid cash order without waiting for customer response.
+  /// POST /api/seller/orders/{id}/change-requests/{changeRequestId}/override/
+  Future<OrderModel> overrideChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    final response = await _dio.post(
+      ApiEndpoints.sellerOrderChangeRequestOverride(id, changeRequestId),
+      data: {
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
+    return _refreshOrderFromActionResponse(id, response);
+  }
+
+  /// Discard a pending or awaiting-payment change request and keep original order items.
+  /// POST /api/seller/orders/{id}/change-requests/{changeRequestId}/cancel/
+  Future<OrderModel> cancelChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    final response = await _dio.post(
+      ApiEndpoints.sellerOrderChangeRequestCancel(id, changeRequestId),
+      data: {
         if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
       },
     );

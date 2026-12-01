@@ -386,6 +386,84 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
                                   ),
                               ],
                             ),
+                            if (_isAvailable &&
+                                (int.tryParse(_stockController.text.trim()) ??
+                                        -1) ==
+                                    0) ...[
+                              SizedBox(height: 12.h),
+                              Container(
+                                key: const ValueKey(
+                                  'edit-item-zero-stock-available-warning',
+                                ),
+                                width: double.infinity,
+                                padding: EdgeInsets.all(10.w),
+                                decoration: BoxDecoration(
+                                  color: AppColors.error.withValues(
+                                    alpha: isDark ? 0.16 : 0.08,
+                                  ),
+                                  borderRadius: BorderRadius.circular(10.r),
+                                  border: Border.all(
+                                    color: AppColors.error.withValues(
+                                      alpha: 0.45,
+                                    ),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'menu.zeroStockStillAvailableWarning'.tr,
+                                      style: TextStyle(
+                                        fontSize: 12.sp,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.error,
+                                      ),
+                                    ),
+                                    SizedBox(height: 8.h),
+                                    Wrap(
+                                      spacing: 8.w,
+                                      runSpacing: 6.h,
+                                      children: [
+                                        FilledButton.tonalIcon(
+                                          onPressed: () {
+                                            setState(() {
+                                              _stockController.text = '10';
+                                            });
+                                            if (_initialDataLoaded) {
+                                              markAsChanged();
+                                            }
+                                          },
+                                          icon: Icon(
+                                            Icons.add_rounded,
+                                            size: 16.w,
+                                          ),
+                                          label: Text(
+                                            'menu.quickRestockTen'.tr,
+                                          ),
+                                        ),
+                                        OutlinedButton.icon(
+                                          onPressed: () {
+                                            setState(() {
+                                              _isAvailable = false;
+                                            });
+                                            if (_initialDataLoaded) {
+                                              markAsChanged();
+                                            }
+                                          },
+                                          icon: Icon(
+                                            Icons.visibility_off,
+                                            size: 16.w,
+                                          ),
+                                          label: Text(
+                                            'menuItem.markUnavailable'.tr,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ],
                       ),

@@ -570,7 +570,38 @@
     "changeRequestSent": "Ännerungsufro un de Client fir Zoustëmmung geschéckt.",
     "pickupNotesHint": "z.B. Instruktiounen fir d’Ofhuele um Comptoir",
     "deliveryNotesHint": "z.B. zweemol schellen oder bei der Receptioun loossen",
-    "printReceipt": "Quittung drécken"
+    "printReceipt": "Quittung drécken",
+    "changeRequest": {
+      "historyTitle": "Ännerungsverlaf vun der Bestellung",
+      "statusSellerOverride": "Ugewannt (Händler-Fräigab)",
+      "statusAccepted": "Vum Client akzeptéiert",
+      "statusDeclined": "Refuséiert & Bestellung annuléiert",
+      "statusCancelled": "Verworf (Original behalen)",
+      "statusExpired": "Ofgelaf",
+      "originalItems": "Ursprénglech Artikelen",
+      "proposedItems": "Aktualiséiert Artikelen",
+      "decidedBy": "Decidéiert vum",
+      "customerNoteLabel": "Clientennotiz",
+      "overrideApplied": "Ännerungen op d'Boerbestellung ugewannt.",
+      "overrideFailed": "Ännerung konnt net ugewannt ginn.",
+      "discardSuccess": "Ännerung verworf; Originalartikelen behalen.",
+      "discardFailed": "Ännerung konnt net verworf ginn.",
+      "cancelRefundTitle": "Bestellung annuléieren a rembourséieren?",
+      "cancelRefundConfirmPaid": "Dës bezuelte Bestellung gëtt annuléiert, e komplette Remboursement gëtt gestart an de Lager restauréiert.",
+      "cancelRefundConfirmUnpaid": "Dës Bestellung gëtt annuléiert an de Lager restauréiert.",
+      "noResponseTitle": "De Client huet nach net geäntwert",
+      "noResponseBody": "Eng proposéiert Ännerung waart nach op eng Äntwert vum Client.",
+      "suggestCallCustomer": "Mir recommandéieren de Client fir d'éischt unzeruffen ier Dir weiderfuert.",
+      "cashOverrideWarning": "Well et eng Boerbestellung ass, kënnt Dir déi nei Artikelen an Total ({totals}) uwennen a weiderfueren, verwierfen oder annuléieren.",
+      "cardMustWaitWarning": "Well mat Kaart bezuelt gouf, muss de Client fir d'éischt akzeptéieren. Dir kënnt waarden, verwierfen oder mat komplette Remboursement annuléieren.",
+      "callCustomer": "Client uruffen",
+      "discardKeepOriginal": "Ännerung verwierfen",
+      "cancelAndRefund": "Annuléieren & Rembourséieren",
+      "applyOverrideProceed": "Uwennen & Weiderfueren",
+      "waitCustomer": "Weider waarden",
+      "proceedResolve": "Weiderfueren / Léisen",
+      "resolveInDetailsHint": "Client huet nach net geäntwert. Kuckt an den Bestelldetailer."
+    }
   },
   "address": {
     "search": "Adress sichen...",
@@ -710,7 +741,12 @@
     "reviewStock": "Stock iwwerpréiwen",
     "itemsCount": "{count} Artikelen",
     "stockSyncFailed": "Lagerännerung konnt net gespäichert ginn. Op virdrun Quantitéit zréckgesat.",
-    "tapPlusToAddFirstItem": "Tipp op +, fir däin éischten Artikel derbäizesetzen"
+    "tapPlusToAddFirstItem": "Tipp op +, fir däin éischten Artikel derbäizesetzen",
+    "zeroStockStillAvailable": "0 Stock · Nach verfügbar",
+    "zeroStockStillAvailableWarning": "Dësen Artikel huet 0 Stock, ass awer nach als verfügbar markéiert. Opfëllen oder verstoppen.",
+    "zeroStockAvailableBannerTitle": "Artikelen mat 0 Stock nach verfügbar",
+    "zeroStockAvailableBannerBody": "{count} verfügbar Artikel(en) hunn 0 Stock. Préiwen fir opzefëllen oder ze verstoppen.",
+    "quickRestockTen": "+10 opfëllen"
   },
   "coupons": {
     "title": "Couponen",
@@ -1150,7 +1186,11 @@
     "addItem": "Artikel derbäisetzen",
     "noMenuItemsFound": "Keng Menüartikelen fonnt",
     "addToOrder": "Zur Bestelling derbäisetzen",
-    "addToOrderWithPrice": "Zur Bestelling derbäisetzen ({price})"
+    "addToOrderWithPrice": "Zur Bestelling derbäisetzen ({price})",
+    "outOfStockConfirmTitle": "Mat 0-Stock Artikelen weiderfueren?",
+    "outOfStockConfirmBody": "Dës Artikelen hunn 0 Stock oder iwwerschreiden de Stock: {items}. Stock bleift op 0. Trotzdem weiderfueren?",
+    "outOfStockProceed": "Trotzdem weiderfueren",
+    "outOfStockSelectionWarning": "Wéineg/0 Stock ({count} iwwreg). Manuell Bestellung erlaabt; Stock bleift op 0."
   },
   "router": {
     "pageNotFound": "Säit net fonnt",

@@ -184,6 +184,94 @@ class MenuItemDetailsScreen extends ConsumerWidget {
                         ),
                     ],
                   ),
+                  if (item.isAvailable &&
+                      item.stockQuantity != null &&
+                      item.stockQuantity! <= 0) ...[
+                    SizedBox(height: 14.h),
+                    Container(
+                      key: ValueKey('zero-stock-available-warning-${item.id}'),
+                      width: double.infinity,
+                      padding: EdgeInsets.all(12.w),
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withValues(
+                          alpha: isDark ? 0.16 : 0.08,
+                        ),
+                        borderRadius: BorderRadius.circular(12.r),
+                        border: Border.all(
+                          color: AppColors.error.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.warning_amber_rounded,
+                                color: AppColors.error,
+                                size: 18.w,
+                              ),
+                              SizedBox(width: 8.w),
+                              Expanded(
+                                child: Text(
+                                  'menu.zeroStockStillAvailable'.tr,
+                                  style: TextStyle(
+                                    fontSize: 13.sp,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.error,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: 6.h),
+                          Text(
+                            'menu.zeroStockStillAvailableWarning'.tr,
+                            style: TextStyle(
+                              fontSize: 12.sp,
+                              color: isDark
+                                  ? DarkColors.textPrimary
+                                  : LightColors.textPrimary,
+                            ),
+                          ),
+                          SizedBox(height: 10.h),
+                          Wrap(
+                            spacing: 8.w,
+                            runSpacing: 6.h,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: () => ref
+                                    .read(menuProvider.notifier)
+                                    .stepItemStock(item.id, 10),
+                                icon: Icon(Icons.add_rounded, size: 16.w),
+                                label: Text('menu.quickRestockTen'.tr),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.success,
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => ref
+                                    .read(menuProvider.notifier)
+                                    .toggleItemAvailability(item.id),
+                                icon: Icon(Icons.visibility_off, size: 16.w),
+                                label: Text('menuItem.markUnavailable'.tr),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.error,
+                                  side: BorderSide(
+                                    color: AppColors.error.withValues(
+                                      alpha: 0.5,
+                                    ),
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (ref.watch(selectedRestaurantProvider)?.isGeneralMarket ==
                           true ||
                       item.stockQuantity != null) ...[

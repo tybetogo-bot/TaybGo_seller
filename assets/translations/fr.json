@@ -571,7 +571,38 @@
     "changeRequestSent": "Demande de modification envoyée au client pour validation.",
     "pickupNotesHint": "ex. : consignes de retrait au comptoir ou d’emballage",
     "deliveryNotesHint": "ex. : sonner deux fois ou déposer à l’accueil",
-    "printReceipt": "Imprimer le reçu"
+    "printReceipt": "Imprimer le reçu",
+    "changeRequest": {
+      "historyTitle": "Historique des modifications",
+      "statusSellerOverride": "Appliquée (validation vendeur)",
+      "statusAccepted": "Acceptée par le client",
+      "statusDeclined": "Refusée & commande annulée",
+      "statusCancelled": "Annulée (original conservé)",
+      "statusExpired": "Expirée",
+      "originalItems": "Articles d'origine",
+      "proposedItems": "Articles mis à jour",
+      "decidedBy": "Décidé par",
+      "customerNoteLabel": "Note du client",
+      "overrideApplied": "Modifications appliquées à la commande en espèces.",
+      "overrideFailed": "Échec de l'application de la modification.",
+      "discardSuccess": "Modification annulée ; articles d'origine conservés.",
+      "discardFailed": "Échec de l'annulation de la modification.",
+      "cancelRefundTitle": "Annuler et rembourser la commande ?",
+      "cancelRefundConfirmPaid": "Cette commande payée sera annulée, un remboursement complet sera lancé et le stock restauré.",
+      "cancelRefundConfirmUnpaid": "Cette commande sera annulée et le stock restauré.",
+      "noResponseTitle": "Le client n'a pas encore répondu",
+      "noResponseBody": "Une proposition de modification attend toujours la réponse du client.",
+      "suggestCallCustomer": "Nous vous conseillons d'appeler le client avant de continuer.",
+      "cashOverrideWarning": "Comme le paiement est en espèces, vous pouvez appliquer les nouveaux articles et total ({totals}), annuler la modification ou annuler la commande.",
+      "cardMustWaitWarning": "Commande payée par carte : le client doit d'abord accepter. Vous pouvez attendre, annuler la modification ou annuler et rembourser intégralement.",
+      "callCustomer": "Appeler le client",
+      "discardKeepOriginal": "Annuler la modification",
+      "cancelAndRefund": "Annuler & Rembourser",
+      "applyOverrideProceed": "Appliquer & Continuer",
+      "waitCustomer": "Attendre",
+      "proceedResolve": "Continuer / Résoudre",
+      "resolveInDetailsHint": "Le client n'a pas encore répondu. Ouvrez les détails pour résoudre."
+    }
   },
   "address": {
     "search": "Rechercher...",
@@ -711,7 +742,12 @@
     "reviewStock": "Vérifier le stock",
     "itemsCount": "{count} articles",
     "stockSyncFailed": "Impossible d'enregistrer le stock. Rétabli à la quantité précédente.",
-    "tapPlusToAddFirstItem": "Appuyez sur + pour ajouter votre premier article"
+    "tapPlusToAddFirstItem": "Appuyez sur + pour ajouter votre premier article",
+    "zeroStockStillAvailable": "Stock 0 · Toujours disponible",
+    "zeroStockStillAvailableWarning": "Cet article a un stock de 0 mais reste disponible. Réapprovisionnez-le ou rendez-le indisponible.",
+    "zeroStockAvailableBannerTitle": "Articles à stock 0 toujours disponibles",
+    "zeroStockAvailableBannerBody": "{count} article(s) disponible(s) ont un stock de 0. Réapprovisionnez ou masquez-les.",
+    "quickRestockTen": "Ajouter +10"
   },
   "coupons": {
     "title": "Coupons",
@@ -1151,7 +1187,11 @@
     "addItem": "Ajouter un article",
     "noMenuItemsFound": "Aucun article trouvé",
     "addToOrder": "Ajouter à la commande",
-    "addToOrderWithPrice": "Ajouter à la commande ({price})"
+    "addToOrderWithPrice": "Ajouter à la commande ({price})",
+    "outOfStockConfirmTitle": "Continuer avec des articles à stock 0 ?",
+    "outOfStockConfirmBody": "Ces articles sont à 0 ou dépassent le stock : {items}. Le stock restera à 0. Continuer ?",
+    "outOfStockProceed": "Continuer quand même",
+    "outOfStockSelectionWarning": "Stock faible/0 ({count} restant). Autorisé en commande manuelle ; stock maintenu à 0."
   },
   "router": {
     "pageNotFound": "Page non trouvée",

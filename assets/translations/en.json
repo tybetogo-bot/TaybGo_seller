@@ -569,7 +569,38 @@
     "changeRequestSent": "Change request sent to customer for approval.",
     "pickupNotesHint": "e.g., Counter pickup instructions or packing notes",
     "deliveryNotesHint": "e.g., Ring bell twice or leave with reception",
-    "printReceipt": "Print Receipt"
+    "printReceipt": "Print Receipt",
+    "changeRequest": {
+      "historyTitle": "Order Change History",
+      "statusSellerOverride": "Applied (Seller Override)",
+      "statusAccepted": "Accepted by Customer",
+      "statusDeclined": "Declined & Order Cancelled",
+      "statusCancelled": "Discarded (Original Kept)",
+      "statusExpired": "Expired",
+      "originalItems": "Original items",
+      "proposedItems": "Updated items",
+      "decidedBy": "Decided by",
+      "customerNoteLabel": "Customer Note",
+      "overrideApplied": "Changes applied to cash order.",
+      "overrideFailed": "Failed to apply change override.",
+      "discardSuccess": "Pending changes discarded; original items kept.",
+      "discardFailed": "Failed to discard pending changes.",
+      "cancelRefundTitle": "Cancel order and issue refund?",
+      "cancelRefundConfirmPaid": "This paid order will be cancelled, a full refund will be queued for the customer, and stock will be restored.",
+      "cancelRefundConfirmUnpaid": "This order will be cancelled and stock will be restored.",
+      "noResponseTitle": "Customer hasn't responded yet",
+      "noResponseBody": "A proposed order change is still awaiting a response from the customer.",
+      "suggestCallCustomer": "We recommend calling the customer first to confirm before proceeding.",
+      "cashOverrideWarning": "Because this is a cash order, you can apply the updated items and total ({totals}) and proceed, discard the change to keep the original items, or cancel the order.",
+      "cardMustWaitWarning": "Because this order is paid by card / online, the customer must accept and settle any price difference before changes apply. You can wait, discard the change to keep the original items, or cancel the order and issue a full refund.",
+      "callCustomer": "Call Customer",
+      "discardKeepOriginal": "Discard Changes",
+      "cancelAndRefund": "Cancel Order & Refund",
+      "applyOverrideProceed": "Apply Changes & Proceed",
+      "waitCustomer": "Keep Waiting",
+      "proceedResolve": "Proceed / Resolve",
+      "resolveInDetailsHint": "Customer has not responded to the change request yet. Review or resolve in Order Details."
+    }
   },
   "address": {
     "search": "Search address...",
@@ -709,7 +740,12 @@
     "reviewStock": "Review Stock",
     "itemsCount": "{count} items",
     "stockSyncFailed": "Couldn't save stock change. Reverted to previous quantity.",
-    "tapPlusToAddFirstItem": "Tap + to add your first item"
+    "tapPlusToAddFirstItem": "Tap + to add your first item",
+    "zeroStockStillAvailable": "0 stock · Still available",
+    "zeroStockStillAvailableWarning": "This item has 0 stock left but is still marked available. Restock it or mark it unavailable.",
+    "zeroStockAvailableBannerTitle": "Out-of-stock items still marked available",
+    "zeroStockAvailableBannerBody": "{count} available item(s) have 0 stock remaining. Review to restock or hide them.",
+    "quickRestockTen": "Restock +10"
   },
   "coupons": {
     "title": "Coupons",
@@ -1232,7 +1268,11 @@
     "addItem": "Add Item",
     "noMenuItemsFound": "No menu items found",
     "addToOrder": "Add to Order",
-    "addToOrderWithPrice": "Add to Order ({price})"
+    "addToOrderWithPrice": "Add to Order ({price})",
+    "outOfStockConfirmTitle": "Proceed with 0-stock items?",
+    "outOfStockConfirmBody": "These items have 0 stock or exceed remaining stock: {items}. Stock will stay at 0. Proceed anyway?",
+    "outOfStockProceed": "Proceed Anyway",
+    "outOfStockSelectionWarning": "Low/0 stock ({count} left). Manual order allowed; stock will remain at 0."
   },
   "router": {
     "pageNotFound": "Page not found",

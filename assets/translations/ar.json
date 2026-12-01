@@ -569,7 +569,38 @@
     "changeRequestSent": "تم إرسال طلب التعديل إلى العميل للموافقة.",
     "pickupNotesHint": "مثال: تعليمات الاستلام أو التغليف",
     "deliveryNotesHint": "مثال: اضغط الجرس مرتين أو اتركها عند الاستقبال",
-    "printReceipt": "طباعة الإيصال"
+    "printReceipt": "طباعة الإيصال",
+    "changeRequest": {
+      "historyTitle": "سجل تعديلات الطلب",
+      "statusSellerOverride": "تم التطبيق (تجاوز التاجر)",
+      "statusAccepted": "وافق العميل",
+      "statusDeclined": "تم الرفض وإلغاء الطلب",
+      "statusCancelled": "تم التجاهل (الإبقاء على الأصلي)",
+      "statusExpired": "منتهي الصلاحية",
+      "originalItems": "العناصر الأصلية",
+      "proposedItems": "العناصر المعدّلة",
+      "decidedBy": "بواسطة",
+      "customerNoteLabel": "ملاحظة العميل",
+      "overrideApplied": "تم تطبيق التعديلات على الطلب النقدي.",
+      "overrideFailed": "تعذر تطبيق تعديل الطلب النقدي.",
+      "discardSuccess": "تم تجاهل التعديلات والإبقاء على العناصر الأصلية.",
+      "discardFailed": "تعذر تجاهل التعديلات المعلّقة.",
+      "cancelRefundTitle": "إلغاء الطلب وإرجاع المبلغ؟",
+      "cancelRefundConfirmPaid": "سيتم إلغاء هذا الطلب المدفوع وإرسال طلب استرداد كامل للعميل وإعادة المخزون.",
+      "cancelRefundConfirmUnpaid": "سيتم إلغاء هذا الطلب وإعادة المخزون.",
+      "noResponseTitle": "العميل لم يرد بعد",
+      "noResponseBody": "لا يزال تعديل الطلب المقترح بانتظار رد العميل.",
+      "suggestCallCustomer": "ننصح بالاتصال بالعميل أولاً للتأكيد قبل المتابعة.",
+      "cashOverrideWarning": "بما أن الطلب نقدي، يمكنك تطبيق العناصر والإجمالي الجديد ({totals}) والمتابعة، أو تجاهل التعديل، أو إلغاء الطلب.",
+      "cardMustWaitWarning": "بما أن الطلب مدفوع بالبطاقة، يجب أن يوافق العميل أولاً. يمكنك الانتظار، أو تجاهل التعديل للإبقاء على العناصر الأصلية، أو إلغاء الطلب واسترداد المبلغ بالكامل.",
+      "callCustomer": "اتصال بالعميل",
+      "discardKeepOriginal": "تجاهل التعديل",
+      "cancelAndRefund": "إلغاء الطلب واسترداد",
+      "applyOverrideProceed": "تطبيق التعديل والمتابعة",
+      "waitCustomer": "الانتظار",
+      "proceedResolve": "متابعة / معالجة",
+      "resolveInDetailsHint": "العميل لم يرد على التعديل بعد. راجع التفاصيل للمتابعة أو المعالجة."
+    }
   },
   "address": {
     "search": "بحث...",
@@ -709,7 +740,12 @@
     "reviewStock": "مراجعة المخزون",
     "itemsCount": "{count} عنصر",
     "stockSyncFailed": "تعذر حفظ تعديل المخزون. تم الرجوع للكمية السابقة.",
-    "tapPlusToAddFirstItem": "اضغط + لإضافة أول صنف"
+    "tapPlusToAddFirstItem": "اضغط + لإضافة أول صنف",
+    "zeroStockStillAvailable": "المخزون 0 · ما زال متاحاً",
+    "zeroStockStillAvailableWarning": "نفد مخزون هذا الصنف (0) لكنه ما زال مفعّلاً كمتاح. أعد تزويد المخزون أو اجعله غير متاح.",
+    "zeroStockAvailableBannerTitle": "أصناف مخزونها 0 وما زالت متاحة",
+    "zeroStockAvailableBannerBody": "{count} صنف/أصناف مخزونها 0 وما زالت ظاهرة كمتاحة. راجعها لإعادة التعبئة أو الإخفاء.",
+    "quickRestockTen": "إضافة +10 للمخزون"
   },
   "coupons": {
     "title": "الكوبونات",
@@ -1232,7 +1268,11 @@
     "addItem": "إضافة عنصر",
     "noMenuItemsFound": "لم يتم العثور على عناصر قائمة",
     "addToOrder": "إضافة للطلب",
-    "addToOrderWithPrice": "إضافة للطلب ({price})"
+    "addToOrderWithPrice": "إضافة للطلب ({price})",
+    "outOfStockConfirmTitle": "المتابعة بعناصر مخزونها 0؟",
+    "outOfStockConfirmBody": "العناصر التالية مخزونها 0 أو تتجاوز المتاح: {items}. سيبقى المخزون عند 0. هل تريد المتابعة؟",
+    "outOfStockProceed": "متابعة على أي حال",
+    "outOfStockSelectionWarning": "المخزون منخفض/صفر (المتبقي {count}). مسموح في الطلب اليدوي وسيبقى المخزون 0."
   },
   "router": {
     "pageNotFound": "الصفحة غير موجودة",

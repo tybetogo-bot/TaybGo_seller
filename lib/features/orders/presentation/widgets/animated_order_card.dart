@@ -236,6 +236,14 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
     final action = _getPrimaryAction();
     if (action == null) return;
 
+    if (widget.order.hasActiveChangeRequest &&
+        action.normalizedValue != 'REJECTED' &&
+        action.normalizedValue != 'CANCELLED') {
+      _showErrorSnackBar('orders.changeRequest.resolveInDetailsHint'.tr);
+      widget.onTap();
+      return;
+    }
+
     switch (action.normalizedValue) {
       case 'ACCEPTED':
         await _handleAcceptAction();

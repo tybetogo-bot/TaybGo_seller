@@ -570,7 +570,38 @@
     "changeRequestSent": "Wijzigingsverzoek verzonden naar de klant voor goedkeuring.",
     "pickupNotesHint": "bijv. afhaalinstructies voor de balie of verpakking",
     "deliveryNotesHint": "bijv. tweemaal aanbellen of bij receptie afgeven",
-    "printReceipt": "Bon afdrukken"
+    "printReceipt": "Bon afdrukken",
+    "changeRequest": {
+      "historyTitle": "Wijzigingsgeschiedenis",
+      "statusSellerOverride": "Toegepast (verkoper-override)",
+      "statusAccepted": "Geaccepteerd door klant",
+      "statusDeclined": "Geweigerd & bestelling geannuleerd",
+      "statusCancelled": "Genegeerd (origineel behouden)",
+      "statusExpired": "Verlopen",
+      "originalItems": "Oorspronkelijke artikelen",
+      "proposedItems": "Bijgewerkte artikelen",
+      "decidedBy": "Besloten door",
+      "customerNoteLabel": "Klantnotitie",
+      "overrideApplied": "Wijzigingen toegepast op contante bestelling.",
+      "overrideFailed": "Kan wijziging niet forceren.",
+      "discardSuccess": "Openstaande wijziging geannuleerd; originele artikelen behouden.",
+      "discardFailed": "Kan wijziging niet verwijderen.",
+      "cancelRefundTitle": "Bestelling annuleren en terugbetalen?",
+      "cancelRefundConfirmPaid": "Deze betaalde bestelling wordt geannuleerd, volledig terugbetaald en de voorraad wordt hersteld.",
+      "cancelRefundConfirmUnpaid": "Deze bestelling wordt geannuleerd en de voorraad hersteld.",
+      "noResponseTitle": "Klant heeft nog niet gereageerd",
+      "noResponseBody": "Een voorgestelde wijziging wacht nog op een reactie van de klant.",
+      "suggestCallCustomer": "We raden aan eerst met de klant te bellen voordat u verdergaat.",
+      "cashOverrideWarning": "Omdat dit een contante bestelling is, kunt u de nieuwe artikelen en het totaal ({totals}) direct toepassen, annuleren of doorgaan.",
+      "cardMustWaitWarning": "Omdat deze bestelling met kaart is betaald, moet de klant eerst akkoord gaan. U kunt wachten, de wijziging annuleren of de hele bestelling annuleren en terugbetalen.",
+      "callCustomer": "Bel klant",
+      "discardKeepOriginal": "Wijziging negeren",
+      "cancelAndRefund": "Annuleren & Terugbetalen",
+      "applyOverrideProceed": "Toepassen & Doorgaan",
+      "waitCustomer": "Blijven wachten",
+      "proceedResolve": "Doorgaan / Oplossen",
+      "resolveInDetailsHint": "Klant heeft nog niet gereageerd. Los dit op in Bestelgegevens."
+    }
   },
   "address": {
     "search": "Adres zoeken...",
@@ -710,7 +741,12 @@
     "reviewStock": "Voorraad bekijken",
     "itemsCount": "{count} artikelen",
     "stockSyncFailed": "Voorraadwijziging kon niet worden opgeslagen. Teruggezet naar vorige hoeveelheid.",
-    "tapPlusToAddFirstItem": "Tik op + om je eerste item toe te voegen"
+    "tapPlusToAddFirstItem": "Tik op + om je eerste item toe te voegen",
+    "zeroStockStillAvailable": "0 voorraad · Nog beschikbaar",
+    "zeroStockStillAvailableWarning": "Dit artikel heeft 0 voorraad maar staat nog op beschikbaar. Vul aan of zet op niet beschikbaar.",
+    "zeroStockAvailableBannerTitle": "Artikelen met 0 voorraad nog beschikbaar",
+    "zeroStockAvailableBannerBody": "{count} beschikbare artikel(en) hebben 0 voorraad. Controleer om aan te vullen of te verbergen.",
+    "quickRestockTen": "Aanvullen +10"
   },
   "coupons": {
     "title": "Kortingsbonnen",
@@ -1150,7 +1186,11 @@
     "addItem": "Item toevoegen",
     "noMenuItemsFound": "Geen menu-items gevonden",
     "addToOrder": "Aan bestelling toevoegen",
-    "addToOrderWithPrice": "Aan bestelling toevoegen ({price})"
+    "addToOrderWithPrice": "Aan bestelling toevoegen ({price})",
+    "outOfStockConfirmTitle": "Doorgaan met artikelen zonder voorraad?",
+    "outOfStockConfirmBody": "Deze artikelen hebben 0 voorraad of overschrijden de voorraad: {items}. Voorraad blijft 0. Toch doorgaan?",
+    "outOfStockProceed": "Toch doorgaan",
+    "outOfStockSelectionWarning": "Lage/0 voorraad ({count} over). Toegestaan voor handmatige bestelling; voorraad blijft 0."
   },
   "router": {
     "pageNotFound": "Pagina niet gevonden",

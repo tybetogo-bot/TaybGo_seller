@@ -417,13 +417,30 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                   child: CustomScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     slivers: [
-                      if (isGeneralMarket && menuState.items.isNotEmpty)
+                      if ((isGeneralMarket ||
+                              menuState.availableOutOfStockCount > 0) &&
+                          menuState.items.isNotEmpty)
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 12.h),
                             child: Column(
                               children: [
-                                if (showDigest) ...[
+                                if (menuState.availableOutOfStockCount > 0) ...[
+                                  _ZeroStockAvailableBanner(
+                                    key: const ValueKey(
+                                      'zero-stock-available-banner',
+                                    ),
+                                    count: menuState.availableOutOfStockCount,
+                                    isDark: isDark,
+                                    onReviewTap: () => ref
+                                        .read(menuProvider.notifier)
+                                        .setStockFilter(
+                                          MenuStockFilter.outOfStock,
+                                        ),
+                                  ),
+                                  SizedBox(height: 10.h),
+                                ],
+                                if (isGeneralMarket && showDigest) ...[
                                   _CatalogLowStockDigestBanner(
                                     key: const ValueKey(
                                       'low-stock-digest-banner',
@@ -447,7 +464,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                                   ),
                                   SizedBox(height: 10.h),
                                 ],
-                                _CatalogInventoryHealthCard(
+                                if (isGeneralMarket)
+                                  _CatalogInventoryHealthCard(
                                   key: const ValueKey(
                                     'catalog-inventory-health-card',
                                   ),
@@ -1577,6 +1595,91 @@ class _CatalogLowStockDigestBanner extends StatelessWidget {
               color: isDark
                   ? DarkColors.textSecondary
                   : LightColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ZeroStockAvailableBanner extends StatelessWidget {
+  const _ZeroStockAvailableBanner({
+    super.key,
+    required this.count,
+    required this.isDark,
+    required this.onReviewTap,
+  });
+
+  final int count;
+  final bool isDark;
+  final VoidCallback onReviewTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(12.w, 10.h, 12.w, 10.h),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: isDark ? 0.16 : 0.08),
+        borderRadius: BorderRadius.circular(14.r),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.42)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: EdgeInsets.all(7.w),
+            decoration: BoxDecoration(
+              color: AppColors.error.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(9.r),
+            ),
+            child: Icon(
+              Icons.inventory_2_outlined,
+              size: 18.w,
+              color: AppColors.error,
+            ),
+          ),
+          SizedBox(width: 10.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'menu.zeroStockAvailableBannerTitle'.tr,
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.error,
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                Text(
+                  'menu.zeroStockAvailableBannerBody'.trParams({
+                    'count': '$count',
+                  }),
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    color: isDark
+                        ? DarkColors.textPrimary
+                        : LightColors.textPrimary,
+                  ),
+                ),
+                SizedBox(height: 6.h),
+                TextButton(
+                  key: const ValueKey('zero-stock-available-review'),
+                  onPressed: onReviewTap,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.error,
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    'menu.reviewStock'.tr,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

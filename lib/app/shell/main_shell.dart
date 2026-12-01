@@ -8,12 +8,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/constants.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/navigation/notification_router.dart';
 import '../../core/responsive/responsive.dart';
 import '../../core/services/location_permission_service.dart';
 import '../../core/services/push_notification_service.dart';
 import '../../core/services/session_lifecycle.dart';
 import '../../core/theme/theme.dart';
 import '../../features/auth/application/auth_state.dart';
+import '../../features/menu/application/menu_notifier.dart';
 import '../../features/notifications/application/notifications_notifier.dart';
 import '../../features/orders/application/orders_notifier.dart';
 import '../../features/orders/presentation/widgets/incoming_order_alert.dart';
@@ -71,28 +73,29 @@ class _MainShellState extends ConsumerState<MainShell>
           ?.toString()
           .trim()
           .toLowerCase();
-      if (notificationType == 'support_message_from_staff' ||
-          notificationType == 'support_ticket_updated') {
+      final isSupport =
+          notificationType == 'support_message_from_staff' ||
+          notificationType == 'support_ticket_updated';
+      final isOrderChange =
+          notificationType != null &&
+          notificationType.replaceAll('-', '_').startsWith('order_change');
+      final isZeroStock =
+          shouldRefreshMenuForNotificationType(notificationType);
+      final isMonthlyExport =
+          notificationType != null &&
+          notificationType.replaceAll('-', '_').startsWith('monthly_export');
+
+      if (isSupport || isOrderChange || isZeroStock || isMonthlyExport) {
         _showSupportNotificationBanner(message);
       }
 
-      const orderRefreshPushTypes = <String>{
-        'new_order',
-        'new-order',
-        'order_created',
-        'order-created',
-        'order_change_applied',
-        'order_change_cancelled_order',
-        'order_change_declined',
-        'order_change_expired',
-        'order_change_payment_required',
-        'order_change_updated',
-      };
-      if (notificationType != null &&
-          orderRefreshPushTypes.contains(notificationType)) {
+      if (shouldRefreshOrdersForNotificationType(notificationType)) {
         // The alert host compares the refreshed snapshot with its baseline, so
         // only a genuinely new pending order opens the full-screen experience.
         unawaited(ref.read(ordersProvider.notifier).refreshOrders());
+      }
+      if (isZeroStock) {
+        unawaited(ref.read(menuProvider.notifier).refresh());
       }
     };
     PushNotificationService.instance.onForegroundMessage =
@@ -158,26 +161,16 @@ class _MainShellState extends ConsumerState<MainShell>
 
   void _openNotificationTarget(Map<String, dynamic> data) {
     if (!_current) return;
-    final notificationType = data['type']?.toString().trim().toLowerCase();
-    final ticketId = _asInt(data['ticket_id'] ?? data['ticketId']);
-    final messageId = _asInt(data['message_id'] ?? data['messageId']);
-
-    if ((notificationType == 'support_message_from_staff' ||
-            notificationType == 'support_ticket_updated') &&
-        ticketId != null) {
-      context.go(
-        Routes.supportTicketDetailNotificationPath(
-          ticketId.toString(),
-          messageId: messageId,
-        ),
-      );
-      unawaited(
-        ref.read(notificationsProvider.notifier).markPushTargetAsRead(data),
-      );
-      return;
-    }
-
-    context.go(Routes.notifications);
+    navigateFromSellerNotification(
+      context,
+      ref,
+      data,
+      push: false,
+      preferNotificationSupportRoute: true,
+    );
+    unawaited(
+      ref.read(notificationsProvider.notifier).markPushTargetAsRead(data),
+    );
   }
 
   Future<void> _requestLocationPermissionAfterLogin() async {
@@ -493,12 +486,6 @@ class _MandatoryEmailGateOverlayState
       ),
     );
   }
-}
-
-int? _asInt(dynamic value) {
-  if (value is int) return value;
-  if (value is num) return value.toInt();
-  return int.tryParse(value?.toString() ?? '');
 }
 
 /// Top-level destinations shown in both the bottom nav and side rail.

@@ -17,6 +17,7 @@ import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../../tour/utils/tour_keys.dart';
 import '../../application/orders_notifier.dart';
 import '../../data/models/order_model.dart';
+import '../widgets/change_request_history_card.dart';
 import '../widgets/driver_dispatch_selector.dart';
 import '../widgets/incoming_order_item_editor.dart';
 import '../widgets/incoming_order_timer.dart';
@@ -85,6 +86,12 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
     final primaryAction = ref
         .read(ordersProvider.notifier)
         .getPrimaryAllowedAction(order);
+    if (order.hasActiveChangeRequest &&
+        primaryAction?.normalizedValue != 'REJECTED' &&
+        primaryAction?.normalizedValue != 'CANCELLED') {
+      await _showPendingChangeRequestProceedDialog(order);
+      return;
+    }
     if (primaryAction != null &&
         _isServerAction(primaryAction.normalizedValue)) {
       await _handleServerAction(order, primaryAction);
@@ -149,6 +156,12 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
     OrderModel order,
     OrderAllowedAction action,
   ) async {
+    if (order.hasActiveChangeRequest &&
+        action.normalizedValue != 'REJECTED' &&
+        action.normalizedValue != 'CANCELLED') {
+      await _showPendingChangeRequestProceedDialog(order);
+      return;
+    }
     switch (action.normalizedValue) {
       case 'ACCEPTED':
         await _handleAccept(order);
@@ -245,7 +258,8 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
         return;
       }
       final usesChangeRequest =
-          order.allowsAction('CHANGE_REQUEST') || !order.isManual;
+          order.allowsAction('CHANGE_REQUEST') ||
+          (!order.allowsAction('EDIT') && !order.isManual);
       final ok = await ref
           .read(ordersProvider.notifier)
           .editPendingOrderItems(
@@ -267,6 +281,176 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  String? _customerDialNumber(OrderModel order) {
+    final phone = order.phoneNumber.trim();
+    if (phone.isEmpty) return null;
+    final code = order.countryCode.trim();
+    if (phone.startsWith('+') || (code.isNotEmpty && phone.startsWith(code))) {
+      return phone;
+    }
+    return '$code$phone';
+  }
+
+  Future<void> _handleOverrideChangeRequest(OrderModel order) async {
+    final summary = order.pendingChangeRequest;
+    if (_isProcessing || summary == null) return;
+    setState(() => _isProcessing = true);
+    HapticFeedback.mediumImpact();
+    final ok = await ref
+        .read(ordersProvider.notifier)
+        .overrideChangeRequest(order.id, summary.id);
+    if (!mounted) return;
+    setState(() => _isProcessing = false);
+    if (ok) {
+      _showSuccessSnackBar('orders.changeRequest.overrideApplied'.tr);
+    } else {
+      _showErrorSnackBar(
+        ref.read(ordersProvider).error ??
+            'orders.changeRequest.overrideFailed'.tr,
+      );
+    }
+  }
+
+  Future<void> _handleDiscardChangeRequest(OrderModel order) async {
+    final summary = order.pendingChangeRequest;
+    if (_isProcessing || summary == null) return;
+    setState(() => _isProcessing = true);
+    HapticFeedback.mediumImpact();
+    final ok = await ref
+        .read(ordersProvider.notifier)
+        .cancelChangeRequest(order.id, summary.id);
+    if (!mounted) return;
+    setState(() => _isProcessing = false);
+    if (ok) {
+      _showSuccessSnackBar('orders.changeRequest.discardSuccess'.tr);
+    } else {
+      _showErrorSnackBar(
+        ref.read(ordersProvider).error ??
+            'orders.changeRequest.discardFailed'.tr,
+      );
+    }
+  }
+
+  Future<void> _handleCancelOrderWithConfirmation(OrderModel order) async {
+    if (_isProcessing) return;
+    if (order.status == OrderStatusEnum.pending) {
+      await _handleReject(order);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('orders.changeRequest.cancelRefundTitle'.tr),
+        content: Text(
+          (order.isCardPayment || order.isPaid)
+              ? 'orders.changeRequest.cancelRefundConfirmPaid'.tr
+              : 'orders.changeRequest.cancelRefundConfirmUnpaid'.tr,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('common.cancel'.tr),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: Text('orders.cancelOrder'.tr),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _handleCancel(order);
+    }
+  }
+
+  Future<void> _showPendingChangeRequestProceedDialog(OrderModel order) async {
+    final summary = order.pendingChangeRequest;
+    final dialNumber = _customerDialNumber(order);
+    final canOverride = order.canApplyChangeOverride && summary != null;
+    final prev = summary?.previousTotal;
+    final prop = summary?.proposedTotal;
+    final priceSummary = (prev != null && prop != null)
+        ? '€${prev.toStringAsFixed(2)} -> €${prop.toStringAsFixed(2)}'
+        : '';
+
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: AppColors.warningDark),
+            SizedBox(width: 8.w),
+            Expanded(child: Text('orders.changeRequest.noResponseTitle'.tr)),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('orders.changeRequest.noResponseBody'.tr),
+              SizedBox(height: 10.h),
+              Text(
+                'orders.changeRequest.suggestCallCustomer'.tr,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              SizedBox(height: 10.h),
+              if (canOverride)
+                Text(
+                  'orders.changeRequest.cashOverrideWarning'.trParams({
+                    'totals': priceSummary,
+                  }),
+                )
+              else
+                Text('orders.changeRequest.cardMustWaitWarning'.tr),
+            ],
+          ),
+        ),
+        actions: [
+          if (dialNumber != null)
+            TextButton.icon(
+              onPressed: () {
+                launchUrl(Uri(scheme: 'tel', path: dialNumber));
+              },
+              icon: const Icon(Icons.call_outlined),
+              label: Text('orders.changeRequest.callCustomer'.tr),
+            ),
+          if (summary != null)
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop('discard'),
+              child: Text('orders.changeRequest.discardKeepOriginal'.tr),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('cancel_order'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: Text('orders.changeRequest.cancelAndRefund'.tr),
+          ),
+          if (canOverride)
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop('override'),
+              child: Text('orders.changeRequest.applyOverrideProceed'.tr),
+            )
+          else
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop('wait'),
+              child: Text('orders.changeRequest.waitCustomer'.tr),
+            ),
+        ],
+      ),
+    );
+
+    if (!mounted || choice == null || choice == 'wait') return;
+    switch (choice) {
+      case 'override':
+        await _handleOverrideChangeRequest(order);
+      case 'discard':
+        await _handleDiscardChangeRequest(order);
+      case 'cancel_order':
+        await _handleCancelOrderWithConfirmation(order);
     }
   }
 
@@ -901,6 +1085,17 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
                       summary: order.pendingChangeRequest,
                       isDark: isDark,
                       onExpired: _refreshOrder,
+                      onResolve: () =>
+                          _showPendingChangeRequestProceedDialog(order),
+                      canCallCustomer: _customerDialNumber(order) != null,
+                      onCallCustomer: _customerDialNumber(order) != null
+                          ? () => launchUrl(
+                                Uri(
+                                  scheme: 'tel',
+                                  path: _customerDialNumber(order),
+                                ),
+                              )
+                          : null,
                     ),
                     SizedBox(height: 20.h),
                   ],
@@ -1028,7 +1223,21 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
                       ],
                     ),
                   ),
-                  SizedBox(height: 24.h),
+                  SizedBox(height: 20.h),
+
+                  if (order.resolvedChangeRequests.isNotEmpty) ...[
+                    _SectionTitle(
+                      title: 'orders.changeRequest.historyTitle'.tr,
+                      isDark: isDark,
+                    ),
+                    SizedBox(height: 12.h),
+                    ChangeRequestHistoryCard(
+                      requests: order.resolvedChangeRequests,
+                      isDark: isDark,
+                    ),
+                    SizedBox(height: 20.h),
+                  ],
+                  SizedBox(height: 4.h),
 
                   // Action buttons based on status
                   _buildActionButtons(order, isDark),
@@ -1075,11 +1284,15 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
     final canChangeItems =
         !order.isCompleted &&
         !order.hasActiveChangeRequest &&
-        (order.allowsAction('CHANGE_REQUEST') ||
-            (order.status == OrderStatusEnum.pending &&
+        (order.canEditLiveOrder ||
+            ((order.status == OrderStatusEnum.pending ||
+                    (order.status == OrderStatusEnum.accepted &&
+                        order.driver == null &&
+                        (order.assignedDriverId == null ||
+                            order.assignedDriverId!.isEmpty))) &&
                 !order.isPaid &&
-                (order.allowsAction('EDIT') ||
-                    (order.isManual && order.allowedActions.isEmpty))));
+                order.isManual &&
+                order.allowedActions.isEmpty));
     if (canChangeItems) {
       actionButtons.add(
         AppButton(
@@ -3529,11 +3742,17 @@ class _PendingChangeRequestBanner extends StatefulWidget {
     required this.summary,
     required this.isDark,
     this.onExpired,
+    this.onResolve,
+    this.canCallCustomer = false,
+    this.onCallCustomer,
   });
 
   final OrderChangeRequestSummary? summary;
   final bool isDark;
   final Future<void> Function()? onExpired;
+  final VoidCallback? onResolve;
+  final bool canCallCustomer;
+  final VoidCallback? onCallCustomer;
 
   @override
   State<_PendingChangeRequestBanner> createState() =>
@@ -3727,6 +3946,40 @@ class _PendingChangeRequestBannerState
                         : LightColors.textSecondary,
                   ),
                 ),
+                if (widget.onResolve != null ||
+                    (widget.canCallCustomer && widget.onCallCustomer != null)) ...[
+                  SizedBox(height: 10.h),
+                  Wrap(
+                    spacing: 8.w,
+                    runSpacing: 6.h,
+                    children: [
+                      if (widget.onResolve != null)
+                        OutlinedButton.icon(
+                          key: const ValueKey('pending-cr-resolve-btn'),
+                          onPressed: widget.onResolve,
+                          icon: Icon(Icons.tune_rounded, size: 15.w),
+                          label: Text('orders.changeRequest.proceedResolve'.tr),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.warningDark,
+                            side: BorderSide(
+                              color: AppColors.warningDark.withValues(alpha: 0.6),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      if (widget.canCallCustomer &&
+                          widget.onCallCustomer != null)
+                        TextButton.icon(
+                          onPressed: widget.onCallCustomer,
+                          icon: Icon(Icons.call_outlined, size: 15.w),
+                          label: Text('orders.changeRequest.callCustomer'.tr),
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

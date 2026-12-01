@@ -570,7 +570,38 @@
     "changeRequestSent": "Muutospyyntö lähetetty asiakkaalle hyväksyttäväksi.",
     "pickupNotesHint": "esim. nouto- tai pakkausohjeet",
     "deliveryNotesHint": "esim. soita ovikelloa kahdesti",
-    "printReceipt": "Tulosta kuitti"
+    "printReceipt": "Tulosta kuitti",
+    "changeRequest": {
+      "historyTitle": "Tilausmuutosten historia",
+      "statusSellerOverride": "Käytetty (myyjän ohitus)",
+      "statusAccepted": "Asiakas hyväksyi",
+      "statusDeclined": "Hylätty & tilaus peruttu",
+      "statusCancelled": "Hylätty muutos (alkuperäinen säilytetty)",
+      "statusExpired": "Vanhentunut",
+      "originalItems": "Alkuperäiset tuotteet",
+      "proposedItems": "Päivitetyt tuotteet",
+      "decidedBy": "Päättäjä",
+      "customerNoteLabel": "Asiakkaan viesti",
+      "overrideApplied": "Muutokset otettu käyttöön käteistilaukseen.",
+      "overrideFailed": "Muutosten käyttöönotto epäonnistui.",
+      "discardSuccess": "Odottavat muutokset hylättiin; alkuperäiset tuotteet säilytettiin.",
+      "discardFailed": "Muutosten hylkäys epäonnistui.",
+      "cancelRefundTitle": "Perutaanko tilaus ja hyvitetäänkö?",
+      "cancelRefundConfirmPaid": "Maksettu tilaus perutaan, täysi hyvitys aloitetaan ja varasto palautetaan.",
+      "cancelRefundConfirmUnpaid": "Tilaus perutaan ja varasto palautetaan.",
+      "noResponseTitle": "Asiakas ei ole vielä vastannut",
+      "noResponseBody": "Ehdotettu tilausmuutos odottaa yhä asiakkaan vastausta.",
+      "suggestCallCustomer": "Suosittelemme soittamaan asiakkaalle ennen jatkamista.",
+      "cashOverrideWarning": "Koska tämä on käteistilaus, voit hyväksyä uudet tuotteet ja summan ({totals}) ja jatkaa, hylätä muutoksen tai perua tilauksen.",
+      "cardMustWaitWarning": "Kortilla maksetussa tilauksessa asiakkaan täytyy hyväksyä muutos ensin. Voit odottaa, hylätä muutoksen tai perua ja hyvittää tilauksen.",
+      "callCustomer": "Soita asiakkaalle",
+      "discardKeepOriginal": "Hylkää muutos",
+      "cancelAndRefund": "Peru & Hyvitä",
+      "applyOverrideProceed": "Käytä muutokset & Jatka",
+      "waitCustomer": "Odota",
+      "proceedResolve": "Jatka / Ratkaise",
+      "resolveInDetailsHint": "Asiakas ei ole vielä vastannut. Tarkista tilauksen tiedoista."
+    }
   },
   "address": {
     "search": "Hae osoitetta...",
@@ -710,7 +741,12 @@
     "reviewStock": "Tarkista varasto",
     "itemsCount": "{count} tuotetta",
     "stockSyncFailed": "Varastomäärän tallennus epäonnistui. Palautettiin edellinen määrä.",
-    "tapPlusToAddFirstItem": "Lisää ensimmäinen tuote napauttamalla +"
+    "tapPlusToAddFirstItem": "Lisää ensimmäinen tuote napauttamalla +",
+    "zeroStockStillAvailable": "0 varastossa · Edelleen saatavilla",
+    "zeroStockStillAvailableWarning": "Tuotteen saldo on 0, mutta se on merkitty saatavilla olevaksi. Täydennä saldo tai piilota tuote.",
+    "zeroStockAvailableBannerTitle": "Saldoltaan 0-tuotteita yhä saatavilla",
+    "zeroStockAvailableBannerBody": "{count} saatavilla olevaa tuotetta on saldolla 0. Täydennä tai merkitse loppuneeksi.",
+    "quickRestockTen": "Lisää +10"
   },
   "coupons": {
     "title": "Kupongit",
@@ -1150,7 +1186,11 @@
     "addItem": "Lisää tuote",
     "noMenuItemsFound": "Menun tuotteita ei löydy",
     "addToOrder": "Lisää tilaukseen",
-    "addToOrderWithPrice": "Lisää tilaukseen ({price})"
+    "addToOrderWithPrice": "Lisää tilaukseen ({price})",
+    "outOfStockConfirmTitle": "Jatketaanko 0-saldon tuotteilla?",
+    "outOfStockConfirmBody": "Seuraavilla tuotteilla ei ole riittävästi saldoa: {items}. Saldo pysyy nollassa. Jatketaanko?",
+    "outOfStockProceed": "Jatka silti",
+    "outOfStockSelectionWarning": "Vähäinen/0 saldo ({count} jäljellä). Sallittu manuaalitilauksessa; saldo pysyy 0:ssa."
   },
   "router": {
     "pageNotFound": "Sivua ei löydy",

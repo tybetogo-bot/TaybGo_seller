@@ -78,6 +78,16 @@ abstract class ApiEndpoints {
   static String sellerOrderEdit(String id) => '/api/seller/orders/$id/edit/';
   static String sellerOrderChangeRequests(String id) =>
       '/api/seller/orders/$id/change-requests/';
+  static String sellerOrderChangeRequestOverride(
+    String id,
+    String changeRequestId,
+  ) =>
+      '/api/seller/orders/$id/change-requests/$changeRequestId/override/';
+  static String sellerOrderChangeRequestCancel(
+    String id,
+    String changeRequestId,
+  ) =>
+      '/api/seller/orders/$id/change-requests/$changeRequestId/cancel/';
   static const String sellerMonthlyExports = '/api/seller/exports/monthly/';
   static String sellerMonthlyExportDetail(int id) =>
       '/api/seller/exports/monthly/$id/';

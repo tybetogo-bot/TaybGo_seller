@@ -570,7 +570,38 @@
     "changeRequestSent": "Ændringsanmodning sendt til kunden til godkendelse.",
     "pickupNotesHint": "f.eks. bemærkninger til afhentning ved disken",
     "deliveryNotesHint": "f.eks. ring på to gange eller aflever i receptionen",
-    "printReceipt": "Udskriv kvittering"
+    "printReceipt": "Udskriv kvittering",
+    "changeRequest": {
+      "historyTitle": "Ændringshistorik for ordre",
+      "statusSellerOverride": "Anvendt (butikkens tilsidesættelse)",
+      "statusAccepted": "Accepteret af kunden",
+      "statusDeclined": "Afvist & ordre annulleret",
+      "statusCancelled": "Kasseret (original beholdt)",
+      "statusExpired": "Udløbet",
+      "originalItems": "Oprindelige varer",
+      "proposedItems": "Opdaterede varer",
+      "decidedBy": "Besluttet af",
+      "customerNoteLabel": "Kundenote",
+      "overrideApplied": "Ændringer anvendt på kontantordre.",
+      "overrideFailed": "Kunne ikke anvende ændringer.",
+      "discardSuccess": "Afventende ændring kasseret; oprindelige varer beholdt.",
+      "discardFailed": "Kunne ikke kassere ændringen.",
+      "cancelRefundTitle": "Annuller ordre og refunder?",
+      "cancelRefundConfirmPaid": "Denne betalte ordre annulleres, fuld refusion sættes i kø, og lager gendannes.",
+      "cancelRefundConfirmUnpaid": "Denne ordre annulleres, og lager gendannes.",
+      "noResponseTitle": "Kunden har ikke svaret endnu",
+      "noResponseBody": "En foreslået ordreændring afventer stadig kundens svar.",
+      "suggestCallCustomer": "Vi anbefaler at ringe til kunden først, før du fortsætter.",
+      "cashOverrideWarning": "Da dette er en kontantordre, kan du anvende de opdaterede varer og total ({totals}) og fortsætte, kassere ændringen eller annullere ordren.",
+      "cardMustWaitWarning": "Da ordren er betalt med kort, skal kunden acceptere først. Du kan vente, kassere ændringen eller annullere og refundere fuldt.",
+      "callCustomer": "Ring til kunden",
+      "discardKeepOriginal": "Kasser ændringer",
+      "cancelAndRefund": "Annuller & refunder",
+      "applyOverrideProceed": "Anvend & fortsæt",
+      "waitCustomer": "Vent på kunde",
+      "proceedResolve": "Fortsæt / Løs",
+      "resolveInDetailsHint": "Kunden har ikke svaret endnu. Løs i ordredetaljer."
+    }
   },
   "address": {
     "search": "Søg adresse...",
@@ -710,7 +741,12 @@
     "reviewStock": "Gennemgå lager",
     "itemsCount": "{count} varer",
     "stockSyncFailed": "Kunne ikke gemme lagerændring. Gendannet til forrige antal.",
-    "tapPlusToAddFirstItem": "Tryk på + for at tilføje din første vare"
+    "tapPlusToAddFirstItem": "Tryk på + for at tilføje din første vare",
+    "zeroStockStillAvailable": "0 på lager · Stadig tilgængelig",
+    "zeroStockStillAvailableWarning": "Denne vare har 0 på lager, men er stadig markeret som tilgængelig. Fyld lager op eller skjul den.",
+    "zeroStockAvailableBannerTitle": "Varer med 0 lager er stadig tilgængelige",
+    "zeroStockAvailableBannerBody": "{count} tilgængelig(e) vare(r) har 0 på lager. Gennemgå for at fylde op eller skjule.",
+    "quickRestockTen": "Tilføj +10"
   },
   "coupons": {
     "title": "Kuponer",
@@ -1150,7 +1186,11 @@
     "addItem": "Tilføj vare",
     "noMenuItemsFound": "Ingen menuvarer fundet",
     "addToOrder": "Tilføj til ordre",
-    "addToOrderWithPrice": "Tilføj til ordre ({price})"
+    "addToOrderWithPrice": "Tilføj til ordre ({price})",
+    "outOfStockConfirmTitle": "Fortsæt med varer uden lager?",
+    "outOfStockConfirmBody": "Disse varer har 0 eller overstiger lageret: {items}. Lager forbliver 0. Fortsæt alligevel?",
+    "outOfStockProceed": "Fortsæt alligevel",
+    "outOfStockSelectionWarning": "Lavt/0 lager ({count} tilbage). Tilladt for manuel ordre; lager forbliver 0."
   },
   "router": {
     "pageNotFound": "Side ikke fundet",

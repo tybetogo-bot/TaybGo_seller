@@ -658,6 +658,40 @@ class _SwipeableMenuItemCardState extends ConsumerState<SwipeableMenuItemCard>
                                         ],
                                       ],
                                     ),
+                                    if (item.isAvailable &&
+                                        item.stockQuantity != null &&
+                                        item.stockQuantity! <= 0) ...[
+                                      SizedBox(height: 4.h),
+                                      Container(
+                                        key: ValueKey(
+                                          'zero-stock-available-pill-${item.id}',
+                                        ),
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 6.w,
+                                          vertical: 2.h,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.error
+                                              .withValues(alpha: 0.14),
+                                          borderRadius:
+                                              BorderRadius.circular(4.r),
+                                          border: Border.all(
+                                            color: AppColors.error
+                                                .withValues(alpha: 0.4),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'menu.zeroStockStillAvailable'.tr,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 9.5.sp,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.error,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),

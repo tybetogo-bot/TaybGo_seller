@@ -255,6 +255,7 @@ class FoodPricePreviewRequest {
   final List<CartItem> items;
   final VehicleType? requestedVehicleType;
   final VehicleType? requestedDeliveryType;
+  final bool allowOutOfStock;
 
   const FoodPricePreviewRequest({
     required this.restaurantId,
@@ -266,6 +267,7 @@ class FoodPricePreviewRequest {
     required this.items,
     this.requestedVehicleType,
     this.requestedDeliveryType,
+    this.allowOutOfStock = false,
   });
 
   bool get isPickup => fulfillmentType.trim().toUpperCase() == 'PICKUP';
@@ -287,6 +289,7 @@ class FoodPricePreviewRequest {
         'requested_vehicle_type': requestedVehicleType!.value,
       if (!isPickup && requestedDeliveryType != null)
         'requested_delivery_type': requestedDeliveryType!.value,
+      if (allowOutOfStock) 'allow_out_of_stock': true,
     };
   }
 
@@ -364,6 +367,7 @@ class FoodCheckoutRequest {
   final bool isPaid;
   final String? customerName;
   final String? customerPhoneNumber;
+  final bool allowOutOfStock;
 
   const FoodCheckoutRequest({
     this.orderType = OrderType.food,
@@ -391,6 +395,7 @@ class FoodCheckoutRequest {
     this.paymentMethodId,
     this.customerName,
     this.customerPhoneNumber,
+    this.allowOutOfStock = false,
   });
 
   bool get isPickup => fulfillmentType.trim().toUpperCase() == 'PICKUP';
@@ -452,6 +457,7 @@ class FoodCheckoutRequest {
         'customer_phone_number': customerPhoneNumber,
       if (notes != null && notes!.isNotEmpty) 'delivery_instructions': notes,
       if (isPaid) 'is_paid': true,
+      if (allowOutOfStock) 'allow_out_of_stock': true,
       'tip': isPickup ? '0.00' : (tip ?? '0.00'),
       if (couponCode != null && couponCode!.isNotEmpty)
         'coupon_code': couponCode,

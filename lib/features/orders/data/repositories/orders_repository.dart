@@ -32,11 +32,12 @@ abstract class OrdersRepository {
   /// Reject a pending order through the dedicated seller action.
   Future<OrdersResult<OrderModel>> rejectOrder(String id);
 
-  /// Apply an item-only edit to a pending, pre-payment order.
+  /// Apply an item-only edit to a pending or accepted pre-driver order.
   Future<OrdersResult<OrderModel>> editOrderItems(
     String id, {
     required List<CartItem> items,
     required String idempotencyKey,
+    bool allowOutOfStock = false,
   });
 
   /// Propose a live order change request requiring customer approval.
@@ -47,6 +48,20 @@ abstract class OrdersRepository {
     String? reasonCode,
     String? reason,
     required String idempotencyKey,
+  });
+
+  /// Apply a pending change request on an unpaid cash order without waiting.
+  Future<OrdersResult<OrderModel>> overrideChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
+  });
+
+  /// Discard a pending change request and keep the original order items.
+  Future<OrdersResult<OrderModel>> cancelChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
   });
 
   /// Accept a seller order, optionally delaying driver dispatch.
@@ -197,12 +212,14 @@ class OrdersRepositoryImpl implements OrdersRepository {
     String id, {
     required List<CartItem> items,
     required String idempotencyKey,
+    bool allowOutOfStock = false,
   }) async {
     try {
       final order = await _remoteDataSource.editOrderItems(
         id,
         items: items,
         idempotencyKey: idempotencyKey,
+        allowOutOfStock: allowOutOfStock,
       );
       return (failure: null, data: order);
     } on DioException catch (e) {
@@ -232,6 +249,52 @@ class OrdersRepositoryImpl implements OrdersRepository {
         reasonCode: reasonCode,
         reason: reason,
         idempotencyKey: idempotencyKey,
+      );
+      return (failure: null, data: order);
+    } on DioException catch (e) {
+      return (failure: _actionFailure(e), data: null);
+    } catch (e) {
+      return (
+        failure: ServerFailure(message: 'An unexpected error occurred: $e'),
+        data: null,
+      );
+    }
+  }
+
+  @override
+  Future<OrdersResult<OrderModel>> overrideChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    try {
+      final order = await _remoteDataSource.overrideChangeRequest(
+        id,
+        changeRequestId,
+        reason: reason,
+      );
+      return (failure: null, data: order);
+    } on DioException catch (e) {
+      return (failure: _actionFailure(e), data: null);
+    } catch (e) {
+      return (
+        failure: ServerFailure(message: 'An unexpected error occurred: $e'),
+        data: null,
+      );
+    }
+  }
+
+  @override
+  Future<OrdersResult<OrderModel>> cancelChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    try {
+      final order = await _remoteDataSource.cancelChangeRequest(
+        id,
+        changeRequestId,
+        reason: reason,
       );
       return (failure: null, data: order);
     } on DioException catch (e) {

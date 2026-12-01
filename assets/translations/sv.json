@@ -570,7 +570,38 @@
     "changeRequestSent": "Ändringsbegäran skickad till kunden för godkännande.",
     "pickupNotesHint": "t.ex. hämtningsinstruktioner vid disken",
     "deliveryNotesHint": "t.ex. ring på två gånger eller lämna i receptionen",
-    "printReceipt": "Skriv ut kvitto"
+    "printReceipt": "Skriv ut kvitto",
+    "changeRequest": {
+      "historyTitle": "Ändringshistorik för order",
+      "statusSellerOverride": "Tillämpad (säljaråsidosättande)",
+      "statusAccepted": "Godkänd av kund",
+      "statusDeclined": "Avböjd & order avbruten",
+      "statusCancelled": "Kasserad (original behållet)",
+      "statusExpired": "Utgången",
+      "originalItems": "Ursprungliga artiklar",
+      "proposedItems": "Uppdaterade artiklar",
+      "decidedBy": "Beslutad av",
+      "customerNoteLabel": "Kundnotering",
+      "overrideApplied": "Ändringar tillämpade på kontantorder.",
+      "overrideFailed": "Det gick inte att tillämpa ändring.",
+      "discardSuccess": "Väntande ändring kasserad; originalartiklar behållna.",
+      "discardFailed": "Kunde inte kassera ändring.",
+      "cancelRefundTitle": "Avbryt order och återbetala?",
+      "cancelRefundConfirmPaid": "Denna betalda order avbryts, full återbetalning påbörjas och lagersaldo återställs.",
+      "cancelRefundConfirmUnpaid": "Denna order avbryts och lagersaldo återställs.",
+      "noResponseTitle": "Kunden har inte svarat ännu",
+      "noResponseBody": "En föreslagen orderändring väntar fortfarande på svar från kunden.",
+      "suggestCallCustomer": "Vi rekommenderar att ringa kunden först innan du går vidare.",
+      "cashOverrideWarning": "Eftersom detta är en kontantorder kan du tillämpa de uppdaterade artiklarna och summan ({totals}) nu, kassera ändringen eller avbryta ordern.",
+      "cardMustWaitWarning": "Order betald med kort kräver att kunden godkänner först. Du kan vänta, kassera ändringen eller avbryta med full återbetalning.",
+      "callCustomer": "Ring kund",
+      "discardKeepOriginal": "Kassera ändring",
+      "cancelAndRefund": "Avbryt & Återbetala",
+      "applyOverrideProceed": "Tillämpa & Fortsätt",
+      "waitCustomer": "Vänta",
+      "proceedResolve": "Fortsätt / Lös",
+      "resolveInDetailsHint": "Kunden har inte svarat ännu. Öppna orderdetaljer för att lösa."
+    }
   },
   "address": {
     "search": "Sök adress...",
@@ -710,7 +741,12 @@
     "reviewStock": "Granska lager",
     "itemsCount": "{count} artiklar",
     "stockSyncFailed": "Kunde inte spara lagersaldo. Återställt till föregående antal.",
-    "tapPlusToAddFirstItem": "Tryck på + för att lägga till din första vara"
+    "tapPlusToAddFirstItem": "Tryck på + för att lägga till din första vara",
+    "zeroStockStillAvailable": "0 i lager · Fortfarande tillgänglig",
+    "zeroStockStillAvailableWarning": "Denna artikel har 0 i lager men är fortfarande tillgänglig. Fyll på lager eller markera som ej tillgänglig.",
+    "zeroStockAvailableBannerTitle": "Artiklar med 0 i lager är fortfarande tillgängliga",
+    "zeroStockAvailableBannerBody": "{count} tillgänglig(a) artikel/artiklar har 0 i lager. Granska för att fylla på eller dölja.",
+    "quickRestockTen": "Fyll på +10"
   },
   "coupons": {
     "title": "Kuponger",
@@ -1150,7 +1186,11 @@
     "addItem": "Lägg till artikel",
     "noMenuItemsFound": "Inga menyartiklar hittades",
     "addToOrder": "Lägg till i beställning",
-    "addToOrderWithPrice": "Lägg till i beställning ({price})"
+    "addToOrderWithPrice": "Lägg till i beställning ({price})",
+    "outOfStockConfirmTitle": "Fortsätt med slut-i-lager-artiklar?",
+    "outOfStockConfirmBody": "Dessa artiklar har 0 eller överskrider lagersaldot: {items}. Saldot stannar på 0. Fortsätt ändå?",
+    "outOfStockProceed": "Fortsätt ändå",
+    "outOfStockSelectionWarning": "Lågt/0 saldo ({count} kvar). Tillåtet för manuell order; saldo stannar på 0."
   },
   "router": {
     "pageNotFound": "Sidan hittades inte",

@@ -752,6 +752,56 @@ class OrderAttachment {
   }
 }
 
+class OrderChangeItemSnapshot {
+  final int? itemId;
+  final String name;
+  final int quantity;
+  final double? unitPrice;
+  final double? lineTotal;
+
+  const OrderChangeItemSnapshot({
+    this.itemId,
+    required this.name,
+    required this.quantity,
+    this.unitPrice,
+    this.lineTotal,
+  });
+
+  factory OrderChangeItemSnapshot.fromJson(Map<String, dynamic> json) {
+    final qtyRaw = json['quantity'];
+    final quantity = qtyRaw is int
+        ? qtyRaw
+        : (qtyRaw is num
+              ? qtyRaw.toInt()
+              : int.tryParse(qtyRaw?.toString() ?? '') ?? 1);
+    final rawItemId = json['item_id'] ?? json['itemId'];
+    final itemId = rawItemId is int
+        ? rawItemId
+        : (rawItemId is num
+              ? rawItemId.toInt()
+              : int.tryParse(rawItemId?.toString() ?? ''));
+    return OrderChangeItemSnapshot(
+      itemId: itemId,
+      name: (json['name'] ?? json['item_name'] ?? 'Item').toString(),
+      quantity: quantity,
+      unitPrice: _parseDouble(json['unit_price'] ?? json['unitPrice']),
+      lineTotal: _parseDouble(json['line_total'] ?? json['lineTotal']),
+    );
+  }
+}
+
+List<OrderChangeItemSnapshot> _parseChangeItems(dynamic rawList) {
+  if (rawList is! List) return const <OrderChangeItemSnapshot>[];
+  return rawList
+      .whereType<Map>()
+      .map(
+        (entry) => OrderChangeItemSnapshot.fromJson(
+          Map<String, dynamic>.from(entry),
+        ),
+      )
+      .toList(growable: false);
+}
+
 class OrderChangeRequestSummary {
   final String id;
   final String status;
@@ -760,6 +810,15 @@ class OrderChangeRequestSummary {
   final double? proposedTotal;
   final double? deltaAmount;
   final String? reason;
+  final String? customerNote;
+  final bool appliedBySellerOverride;
+  final List<OrderChangeItemSnapshot> originalItems;
+  final List<OrderChangeItemSnapshot> proposedItems;
+  final String? requestedByName;
+  final String? decidedByName;
+  final DateTime? createdAt;
+  final DateTime? decidedAt;
+  final DateTime? appliedAt;
 
   const OrderChangeRequestSummary({
     required this.id,
@@ -769,6 +828,15 @@ class OrderChangeRequestSummary {
     this.proposedTotal,
     this.deltaAmount,
     this.reason,
+    this.customerNote,
+    this.appliedBySellerOverride = false,
+    this.originalItems = const [],
+    this.proposedItems = const [],
+    this.requestedByName,
+    this.decidedByName,
+    this.createdAt,
+    this.decidedAt,
+    this.appliedAt,
   });
 
   String get normalizedStatus => status.trim().toUpperCase();
@@ -777,12 +845,21 @@ class OrderChangeRequestSummary {
       normalizedStatus == 'PENDING' || normalizedStatus == 'PAYMENT_REQUIRED';
 
   factory OrderChangeRequestSummary.fromJson(Map<String, dynamic> json) {
+    DateTime? parseIso(dynamic raw) {
+      if (raw is! String || raw.trim().isEmpty) return null;
+      return DateTime.tryParse(raw.trim());
+    }
+
+    String? parseText(dynamic raw) {
+      if (raw == null) return null;
+      final value = raw.toString().trim();
+      return value.isEmpty ? null : value;
+    }
+
     return OrderChangeRequestSummary(
       id: (json['id'] ?? '').toString(),
       status: (json['status'] ?? '').toString(),
-      expiresAt: json['expires_at'] is String
-          ? DateTime.tryParse(json['expires_at'] as String)
-          : null,
+      expiresAt: parseIso(json['expires_at'] ?? json['expiresAt']),
       previousTotal: _parseDouble(
         json['previous_total'] ?? json['previousTotal'],
       ),
@@ -790,7 +867,26 @@ class OrderChangeRequestSummary {
         json['proposed_total'] ?? json['proposedTotal'],
       ),
       deltaAmount: _parseDouble(json['delta_amount'] ?? json['deltaAmount']),
-      reason: json['reason']?.toString(),
+      reason: parseText(json['reason']),
+      customerNote: parseText(json['customer_note'] ?? json['customerNote']),
+      appliedBySellerOverride:
+          json['applied_by_seller_override'] == true ||
+          json['appliedBySellerOverride'] == true,
+      originalItems: _parseChangeItems(
+        json['original_items'] ?? json['originalItems'],
+      ),
+      proposedItems: _parseChangeItems(
+        json['proposed_items'] ?? json['proposedItems'],
+      ),
+      requestedByName: parseText(
+        json['requested_by_name'] ?? json['requestedByName'],
+      ),
+      decidedByName: parseText(
+        json['decided_by_name'] ?? json['decidedByName'],
+      ),
+      createdAt: parseIso(json['created_at'] ?? json['createdAt']),
+      decidedAt: parseIso(json['decided_at'] ?? json['decidedAt']),
+      appliedAt: parseIso(json['applied_at'] ?? json['appliedAt']),
     );
   }
 }
@@ -861,8 +957,11 @@ sealed class OrderModel with _$OrderModel {
     DateTime? timingReceivedAt,
 
     /// Phase 3 addendum fields: attachments, live order change requests, & wallet splits.
+    String? paymentType,
     @Default([]) List<OrderAttachment> attachments,
     OrderChangeRequestSummary? pendingChangeRequest,
+    OrderChangeRequestSummary? latestChangeRequest,
+    @Default([]) List<OrderChangeRequestSummary> changeRequestHistory,
     @Default(false) bool hasPendingChangeRequest,
     double? giftCardAmountApplied,
     double? cardAmountDue,
@@ -1183,6 +1282,7 @@ sealed class OrderModel with _$OrderModel {
       preparationServerTime: parseDateTime(json['preparation_server_time']),
       preparationMaxMinutes: parseInt(json['preparation_max_minutes']),
       driverDispatchLeadMinutes: parseInt(json['driver_dispatch_lead_minutes']),
+      paymentType: (json['payment_type'] ?? json['paymentType'])?.toString(),
       attachments: (json['attachments'] is List)
           ? (json['attachments'] as List)
                 .whereType<Map>()
@@ -1198,6 +1298,29 @@ sealed class OrderModel with _$OrderModel {
               Map<String, dynamic>.from(json['pending_change_request'] as Map),
             )
           : null,
+      latestChangeRequest:
+          (json['latest_change_request'] ?? json['latestChangeRequest']) is Map
+          ? OrderChangeRequestSummary.fromJson(
+              Map<String, dynamic>.from(
+                (json['latest_change_request'] ??
+                        json['latestChangeRequest'])
+                    as Map,
+              ),
+            )
+          : null,
+      changeRequestHistory:
+          ((json['change_request_history'] ?? json['changeRequestHistory'])
+                  is List)
+          ? ((json['change_request_history'] ?? json['changeRequestHistory'])
+                    as List)
+                .whereType<Map>()
+                .map(
+                  (entry) => OrderChangeRequestSummary.fromJson(
+                    Map<String, dynamic>.from(entry),
+                  ),
+                )
+                .toList(growable: false)
+          : const <OrderChangeRequestSummary>[],
       hasPendingChangeRequest:
           json['has_pending_change_request'] == true ||
           json['hasPendingChangeRequest'] == true ||
@@ -1230,6 +1353,32 @@ extension OrderModelExtension on OrderModel {
 
   bool get hasActiveChangeRequest =>
       hasPendingChangeRequest || (pendingChangeRequest?.isPending ?? false);
+
+  bool get isCardPayment =>
+      (paymentType ?? '').trim().toUpperCase() == 'CARD';
+
+  bool get isCashPayment =>
+      (paymentType ?? '').trim().toUpperCase() == 'CASH';
+
+  bool get canEditLiveOrder =>
+      allowsAction('CHANGE_REQUEST') || allowsAction('EDIT');
+
+  bool get canApplyChangeOverride => allowsAction('APPLY_CHANGE_OVERRIDE');
+
+  bool get canDiscardChangeRequest => allowsAction('DISCARD_CHANGE_REQUEST');
+
+  List<OrderChangeRequestSummary> get resolvedChangeRequests {
+    final activeId = hasActiveChangeRequest ? pendingChangeRequest?.id : null;
+    final list = changeRequestHistory.isNotEmpty
+        ? changeRequestHistory
+        : (latestChangeRequest != null
+              ? [latestChangeRequest!]
+              : const <OrderChangeRequestSummary>[]);
+    if (!hasActiveChangeRequest) return list;
+    return list
+        .where((entry) => entry.id != activeId && !entry.isPending)
+        .toList(growable: false);
+  }
 
   bool get hasAttachments => attachments.isNotEmpty;
 

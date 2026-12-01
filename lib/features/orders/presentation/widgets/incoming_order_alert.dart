@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/routes.dart';
 import '../../../../core/i18n/i18n.dart';
+import '../../../../core/navigation/notification_router.dart';
 import '../../../../core/services/push_notification_service.dart';
 import '../../../../core/services/session_lifecycle.dart';
 import '../../../../core/theme/theme.dart';
@@ -22,25 +23,6 @@ import '../../data/models/order_model.dart';
 import 'driver_dispatch_selector.dart';
 import 'incoming_order_item_editor.dart';
 import 'incoming_order_timer.dart';
-
-const _knownOrderNotificationTypes = {
-  'new_order',
-  'new-order',
-  'order_created',
-  'order-created',
-  'order_updated',
-  'order-updated',
-  'order_status_updated',
-  'order-status-updated',
-  'order_accepted',
-  'order-accepted',
-  'order_rejected',
-  'order-rejected',
-  'order_delivered',
-  'order-delivered',
-  'order_cancelled',
-  'order-cancelled',
-};
 
 /// Places a high-attention incoming-order experience above the authenticated
 /// shell. The order remains server-owned: this widget only displays the
@@ -145,22 +127,26 @@ class _IncomingOrderAlertHostState
     if (!SessionLifecycle.instance.isAuthenticated(generation)) {
       return;
     }
-    final rawOrderId = data['order_id'] ?? data['orderId'];
-    final orderId = rawOrderId?.toString().trim();
     final notificationType = data['type']?.toString().trim().toLowerCase();
+    final target = resolveSellerNotificationTarget(
+      data,
+      preferNotificationSupportRoute: true,
+    );
 
-    if (notificationType == 'support_message_from_staff' ||
-        notificationType == 'support_ticket_updated') {
+    if (target.isSupportEvent) {
       await _handleSupportNotificationTap(data);
       return;
     }
 
-    if (notificationType != null &&
-        !_knownOrderNotificationTypes.contains(notificationType)) {
-      if (mounted) context.go(Routes.notifications);
+    if (!target.isOrderEvent) {
+      if (target.isItemEvent) {
+        unawaited(ref.read(menuProvider.notifier).refresh());
+      }
+      if (mounted) context.go(target.route);
       return;
     }
 
+    final orderId = target.orderId;
     if (orderId == null || orderId.isEmpty) {
       if (notificationType == 'new_order' || notificationType == 'new-order') {
         // The preferred payload includes order_id. If it is absent, refresh
@@ -168,7 +154,7 @@ class _IncomingOrderAlertHostState
         await ref.read(ordersProvider.notifier).refreshOrders();
         return;
       }
-      if (mounted) context.go(Routes.notifications);
+      if (mounted) context.go(target.route);
       return;
     }
 
@@ -181,15 +167,22 @@ class _IncomingOrderAlertHostState
     if (!mounted || !SessionLifecycle.instance.isAuthenticated(generation)) {
       return;
     }
-    if (order?.status == OrderStatusEnum.pending) {
-      _dismissedOrderIds.remove(order!.id);
+    final normalizedType = notificationType?.replaceAll('-', '_');
+    final isIncomingNewOrder =
+        normalizedType == null ||
+        normalizedType == 'new_order' ||
+        normalizedType == 'order_created';
+    if (isIncomingNewOrder &&
+        order?.status == OrderStatusEnum.pending &&
+        !order!.hasActiveChangeRequest) {
+      _dismissedOrderIds.remove(order.id);
       _knownPendingOrderIds.add(order.id);
       _enqueueOrder(order.id, fromNotification: true);
       return;
     }
 
-    // A notification for an order that is already past the seller decision
-    // step should continue to the normal details route.
+    // Order change notifications, accepted orders, and post-decision updates
+    // open OrderDetailsScreen directly.
     context.go(Routes.orderDetailsPath(order?.id ?? orderId));
   }
 
@@ -1463,7 +1456,7 @@ class _IncomingOrderAlertState extends State<IncomingOrderAlert>
     return !widget.previewOnly &&
         !order.isCompleted &&
         !order.hasActiveChangeRequest &&
-        (order.allowsAction('CHANGE_REQUEST') ||
+        (order.canEditLiveOrder ||
             (order.status == OrderStatusEnum.pending &&
                 !order.isPaid &&
                 order.allowsAction('EDIT'))) &&
