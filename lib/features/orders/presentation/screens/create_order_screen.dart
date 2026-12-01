@@ -223,12 +223,28 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
     }
   }
 
+  int _selectedQuantityForMenuItem(String menuItemId) {
+    var total = 0;
+    for (final item in _orderItems) {
+      if (item.menuItemId == menuItemId) {
+        total += item.quantity;
+      }
+    }
+    return total;
+  }
+
   void _showAddItemDialog() {
+    final existingQuantities = <String, int>{};
+    for (final item in _orderItems) {
+      existingQuantities[item.menuItemId] =
+          (existingQuantities[item.menuItemId] ?? 0) + item.quantity;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _AddItemBottomSheet(
+        existingQuantitiesByItemId: existingQuantities,
         onItemAdded: (item) {
           setState(() {
             _orderItems.add(item);
@@ -249,9 +265,28 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
   }
 
   void _updateItemQuantity(int index, int delta) {
+    final item = _orderItems[index];
+    final newQty = item.quantity + delta;
+    if (delta > 0) {
+      final menuItem = ref
+          .read(menuProvider)
+          .items
+          .where((m) => m.id == item.menuItemId)
+          .firstOrNull;
+      final stock = menuItem?.stockQuantity;
+      if (stock != null &&
+          _selectedQuantityForMenuItem(item.menuItemId) + delta > stock) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('menu.stockLeft'.trParams({'count': '$stock'})),
+            backgroundColor: AppColors.warning,
+          ),
+        );
+        return;
+      }
+    }
+
     setState(() {
-      final item = _orderItems[index];
-      final newQty = item.quantity + delta;
       if (newQty > 0) {
         _orderItems[index] = item.copyWith(quantity: newQty);
       } else {
@@ -805,7 +840,8 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
   }
 
   String _friendlyPricingError(String error) {
-    final normalized = error.toLowerCase();
+    final trimmed = error.trim();
+    final normalized = trimmed.toLowerCase();
 
     if (normalized.contains('address') &&
         (normalized.contains('customer') ||
@@ -841,6 +877,21 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
         'orders.pricingServerError',
         "We couldn't update the order total right now. Please try again in a moment.",
       );
+    }
+
+    // Preserve concise human-readable backend validation messages (e.g.
+    // insufficient stock, out of stock, invalid coupon, min-price).
+    final looksTechnical =
+        trimmed.startsWith('{') ||
+        trimmed.startsWith('[') ||
+        normalized.contains('dioexception') ||
+        normalized.contains('exception:') ||
+        normalized.contains('socketexception') ||
+        normalized.contains('formatexception') ||
+        normalized.contains('<html') ||
+        normalized.contains('stack trace');
+    if (trimmed.isNotEmpty && trimmed.length <= 240 && !looksTechnical) {
+      return trimmed;
     }
 
     return _trOr(
@@ -2828,9 +2879,13 @@ class _OrderItemCardState extends State<_OrderItemCard> {
 
 /// Bottom sheet for selecting items from menu
 class _AddItemBottomSheet extends ConsumerStatefulWidget {
-  const _AddItemBottomSheet({required this.onItemAdded});
+  const _AddItemBottomSheet({
+    required this.onItemAdded,
+    this.existingQuantitiesByItemId = const {},
+  });
 
   final ValueChanged<OrderItemModel> onItemAdded;
+  final Map<String, int> existingQuantitiesByItemId;
 
   @override
   ConsumerState<_AddItemBottomSheet> createState() =>
@@ -2844,6 +2899,14 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
   menu.MenuItemModel? _selectedItem;
   int _quantity = 1;
 
+  int? _remainingStock(menu.MenuItemModel item) {
+    final stock = item.stockQuantity;
+    if (stock == null) return null;
+    final alreadyAdded = widget.existingQuantitiesByItemId[item.id] ?? 0;
+    final remaining = stock - alreadyAdded;
+    return remaining < 0 ? 0 : remaining;
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -2856,6 +2919,21 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('orders.selectItemFromMenu'.tr)));
+      return;
+    }
+
+    final remaining = _remainingStock(_selectedItem!);
+    if (remaining != null && _quantity > remaining) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            remaining <= 0
+                ? 'menu.outOfStock'.tr
+                : 'menu.stockLeft'.trParams({'count': '$remaining'}),
+          ),
+          backgroundColor: AppColors.warning,
+        ),
+      );
       return;
     }
 
@@ -2878,9 +2956,9 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
     final menuState = ref.watch(menuProvider);
     final categories = menuState.categories;
 
-    // Filter items based on search and category
+    // Filter items based on effective availability, search, and category
     List<menu.MenuItemModel> filteredItems = menuState.items
-        .where((item) => item.isAvailable)
+        .where((item) => item.effectiveAvailability)
         .toList();
 
     if (_selectedCategoryId != null) {
@@ -3066,13 +3144,17 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
+        final remaining = _remainingStock(item);
         return _MenuItemTile(
           item: item,
+          remainingStock: remaining,
           isDark: isDark,
-          onTap: () => setState(() {
-            _selectedItem = item;
-            _quantity = 1;
-          }),
+          onTap: remaining != null && remaining <= 0
+              ? null
+              : () => setState(() {
+                  _selectedItem = item;
+                  _quantity = 1;
+                }),
         );
       },
     );
@@ -3080,6 +3162,8 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
 
   Widget _buildSelectedItemDetails(bool isDark) {
     final item = _selectedItem!;
+    final remaining = _remainingStock(item);
+    final canIncrement = remaining == null || _quantity < remaining;
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: 16.w),
@@ -3174,13 +3258,30 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
                         ),
                       ],
                       SizedBox(height: 4.h),
-                      Text(
-                        '€${item.price.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                      Row(
+                        children: [
+                          Text(
+                            '€${item.price.toStringAsFixed(2)}',
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                          if (remaining != null) ...[
+                            SizedBox(width: 8.w),
+                            Text(
+                              '· ${'menu.stockLeft'.trParams({'count': '$remaining'})}',
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? DarkColors.textSecondary
+                                    : LightColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),
@@ -3233,9 +3334,11 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.add),
-                      onPressed: () {
-                        setState(() => _quantity++);
-                      },
+                      onPressed: canIncrement
+                          ? () {
+                              setState(() => _quantity++);
+                            }
+                          : null,
                     ),
                   ],
                 ),
@@ -3285,18 +3388,28 @@ class _MenuItemTile extends StatelessWidget {
     required this.item,
     required this.isDark,
     required this.onTap,
+    this.remainingStock,
   });
 
   final menu.MenuItemModel item;
   final bool isDark;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final int? remainingStock;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.only(bottom: 8.h),
-      child: ListTile(
-        onTap: onTap,
+    final isDepleted = remainingStock != null && remainingStock! <= 0;
+    final stockLabel = remainingStock == null
+        ? null
+        : (isDepleted
+              ? 'menu.outOfStock'.tr
+              : 'menu.stockLeft'.trParams({'count': '$remainingStock'}));
+    return Opacity(
+      opacity: isDepleted ? 0.55 : 1.0,
+      child: Card(
+        margin: EdgeInsets.only(bottom: 8.h),
+        child: ListTile(
+          onTap: onTap,
         leading: item.imageUrl != null
             ? ClipRRect(
                 borderRadius: BorderRadius.circular(8.r),
@@ -3344,23 +3457,40 @@ class _MenuItemTile extends StatelessWidget {
             color: isDark ? DarkColors.textPrimary : LightColors.textPrimary,
           ),
         ),
-        subtitle: Text(
-          item.description ?? '',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12.sp,
-            color: isDark
-                ? DarkColors.textSecondary
-                : LightColors.textSecondary,
-          ),
-        ),
+        subtitle: stockLabel != null
+            ? Text(
+                (item.description?.trim().isNotEmpty ?? false)
+                    ? '${item.description!.trim()} · $stockLabel'
+                    : stockLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.sp,
+                  color: isDepleted
+                      ? AppColors.error
+                      : (isDark
+                            ? DarkColors.textSecondary
+                            : LightColors.textSecondary),
+                ),
+              )
+            : Text(
+                item.description ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.sp,
+                  color: isDark
+                      ? DarkColors.textSecondary
+                      : LightColors.textSecondary,
+                ),
+              ),
         trailing: Text(
           '€${item.price.toStringAsFixed(2)}',
           style: TextStyle(
             fontWeight: FontWeight.w600,
             color: Theme.of(context).colorScheme.primary,
           ),
+        ),
         ),
       ),
     );

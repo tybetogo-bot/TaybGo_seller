@@ -7,7 +7,6 @@ import '../../../core/i18n/i18n.dart';
 import '../../../core/providers/providers.dart';
 import '../../../core/services/session_lifecycle.dart';
 import '../../restaurant/application/restaurant_state.dart';
-import '../../restaurant/data/models/restaurant_model.dart';
 import '../data/datasources/menu_remote_data_source.dart';
 import '../data/models/menu_item_model.dart';
 import '../data/repositories/menu_repository.dart';
@@ -453,9 +452,9 @@ class MenuNotifier extends Notifier<MenuState> {
         if (item.imageUrl != null) 'image': item.imageUrl,
         'ingredients': item.ingredients.join(', '),
         'is_available': item.isAvailable,
-        if (ref.read(selectedRestaurantProvider)?.isGeneralMarket == true ||
-            item.stockQuantity != null)
-          'stock_quantity': item.stockQuantity,
+        // Always send stock_quantity (including null) so disabling stock
+        // tracking clears the server value.
+        'stock_quantity': item.stockQuantity,
         'preparation_time': item.preparationTime,
         if (item.customizations.isNotEmpty)
           'customizations': item.customizations
@@ -523,9 +522,9 @@ class MenuNotifier extends Notifier<MenuState> {
         'image': item.imageUrl,
         'ingredients': item.ingredients.join(', '),
         'is_available': item.isAvailable,
-        if (ref.read(selectedRestaurantProvider)?.isGeneralMarket == true ||
-            item.stockQuantity != null)
-          'stock_quantity': item.stockQuantity,
+        // Always send stock_quantity (including null) so disabling stock
+        // tracking clears the server value.
+        'stock_quantity': item.stockQuantity,
         'preparation_time': item.preparationTime,
         if (item.customizations.isNotEmpty)
           'customizations': item.customizations
@@ -792,7 +791,7 @@ class MenuNotifier extends Notifier<MenuState> {
           : state.items.map((i) => i.id == itemId ? rollback : i).toList();
       state = state.copyWith(
         items: restoredItems,
-        error: result.failure?.message ?? 'errors.serverError'.tr,
+        error: result.failure?.message ?? 'errors.server'.tr,
       );
       return false;
     }
@@ -961,7 +960,7 @@ class MenuNotifier extends Notifier<MenuState> {
         isBulkUpdating: false,
         bulkCompletedCount: completed,
         bulkTotalCount: targets.length,
-        error: lastError ?? 'errors.serverError'.tr,
+        error: lastError ?? 'errors.server'.tr,
       );
     }
 

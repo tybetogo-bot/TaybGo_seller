@@ -105,7 +105,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               order.status == OrderStatusEnum.pending ||
               order.status == OrderStatusEnum.accepted ||
               order.status == OrderStatusEnum.searchingForDriver ||
-              order.status == OrderStatusEnum.driverNotificationSent,
+              order.status == OrderStatusEnum.driverNotificationSent ||
+              order.isReadyForPickupActive,
         )
         .toList();
     final expiredOrders = ordersState.expiredOrders;
@@ -139,11 +140,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       totalOrdersToday = todayStats.totalOrders;
     } else {
       // Fallback calculation - only done when API stats unavailable
-      final today = DateTime.now().day;
+      final now = DateTime.now();
       var total = 0.0;
       var count = 0;
       for (final o in ordersState.orders) {
-        if (o.createdAt.day == today) {
+        final localCreated = o.createdAt.toLocal();
+        if (localCreated.year == now.year &&
+            localCreated.month == now.month &&
+            localCreated.day == now.day) {
           total += o.total;
           count++;
         }

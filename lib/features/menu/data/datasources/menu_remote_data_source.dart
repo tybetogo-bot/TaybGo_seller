@@ -37,8 +37,9 @@ class MenuRemoteDataSource implements MenuDataSource {
   Future<List<CategoryModel>> getCategories(String restaurantId) async {
     final categories = <CategoryModel>[];
     final seenIds = <String>{};
+    final seenPages = <int>{};
     var page = 1;
-    while (page <= 50) {
+    while (page <= 100 && seenPages.add(page)) {
       final response = await _api.getCategories(
         restaurantId: restaurantId,
         page: page,
@@ -48,11 +49,13 @@ class MenuRemoteDataSource implements MenuDataSource {
           categories.add(category);
         }
       }
-      final hasNext = response.next != null && response.next!.trim().isNotEmpty;
-      if (!hasNext || response.results.isEmpty) {
+      final nextUrl = response.next?.trim();
+      if (nextUrl == null || nextUrl.isEmpty || response.results.isEmpty) {
         break;
       }
-      page++;
+      page =
+          int.tryParse(Uri.tryParse(nextUrl)?.queryParameters['page'] ?? '') ??
+          page + 1;
     }
     return categories;
   }
@@ -90,8 +93,9 @@ class MenuRemoteDataSource implements MenuDataSource {
   Future<List<MenuItemModel>> getMenuItems(String restaurantId) async {
     final items = <MenuItemModel>[];
     final seenIds = <String>{};
+    final seenPages = <int>{};
     var page = 1;
-    while (page <= 50) {
+    while (page <= 100 && seenPages.add(page)) {
       final response = await _api.getItems(
         restaurantId: restaurantId,
         page: page,
@@ -101,11 +105,13 @@ class MenuRemoteDataSource implements MenuDataSource {
           items.add(item);
         }
       }
-      final hasNext = response.next != null && response.next!.trim().isNotEmpty;
-      if (!hasNext || response.results.isEmpty) {
+      final nextUrl = response.next?.trim();
+      if (nextUrl == null || nextUrl.isEmpty || response.results.isEmpty) {
         break;
       }
-      page++;
+      page =
+          int.tryParse(Uri.tryParse(nextUrl)?.queryParameters['page'] ?? '') ??
+          page + 1;
     }
     return items;
   }

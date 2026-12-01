@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/routes.dart';
 import '../../../../core/i18n/i18n.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../../core/theme/theme.dart';
@@ -95,7 +96,7 @@ class MenuItemDetailsScreen extends ConsumerWidget {
             actions: [
               IconButton(
                 icon: const Icon(Icons.edit),
-                onPressed: () => context.push('/menu/edit/${item.id}'),
+                onPressed: () => context.push(Routes.menuItemPath(item.id)),
               ),
             ],
           ),
@@ -120,9 +121,7 @@ class MenuItemDetailsScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      _AvailabilityBadge(isAvailable: item.isAvailable),
-                      if (item.isOutOfStock) ...[
-                        SizedBox(width: 6.w),
+                      if (item.isOutOfStock)
                         Container(
                           padding: EdgeInsets.symmetric(
                             horizontal: 8.w,
@@ -140,8 +139,9 @@ class MenuItemDetailsScreen extends ConsumerWidget {
                               color: AppColors.error,
                             ),
                           ),
-                        ),
-                      ],
+                        )
+                      else
+                        _AvailabilityBadge(isAvailable: item.isAvailable),
                     ],
                   ),
                   SizedBox(height: 8.h),
@@ -487,7 +487,8 @@ class MenuItemDetailsScreen extends ConsumerWidget {
                       SizedBox(width: 12.w),
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () => context.push('/menu/edit/${item.id}'),
+                          onPressed: () =>
+                              context.push(Routes.menuItemPath(item.id)),
                           icon: const Icon(Icons.edit),
                           label: Text('menuItem.editItem'.tr),
                           style: ElevatedButton.styleFrom(

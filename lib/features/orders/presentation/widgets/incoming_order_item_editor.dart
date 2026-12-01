@@ -46,6 +46,8 @@ class _IncomingOrderItemEditor extends StatefulWidget {
 class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
   final TextEditingController _searchController = TextEditingController();
   final List<_EditableIncomingItem> _lines = <_EditableIncomingItem>[];
+  late final Map<String, MenuItemModel> _menuById;
+  final Map<String, int> _originalReservedByItemId = <String, int>{};
   String _searchQuery = '';
   String _currentLanguageCode = 'en';
   String? _validationError;
@@ -53,19 +55,31 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
   @override
   void initState() {
     super.initState();
-    final menuById = <String, MenuItemModel>{
+    _menuById = <String, MenuItemModel>{
       for (final item in widget.menuItems) _normalizedId(item.id): item,
     };
+
+    for (final orderItem in widget.order.items) {
+      final id = _normalizedId(orderItem.menuItemId);
+      if (id.isNotEmpty) {
+        _originalReservedByItemId[id] =
+            (_originalReservedByItemId[id] ?? 0) + orderItem.quantity;
+      }
+    }
 
     for (var index = 0; index < widget.order.items.length; index++) {
       final orderItem = widget.order.items[index];
       final orderItemId = _normalizedId(orderItem.menuItemId);
-      final menuItem = menuById[orderItemId];
+      final menuItem = _menuById[orderItemId];
       final itemId = int.tryParse(orderItemId);
+      final customizations = _customizationsFor(orderItem);
+      final normalizedCust = (customizations ?? '').trim();
       final key = orderItem.isRescueDeal
           ? '$orderItemId:rescue:${orderItem.rescueDealId}:$index'
           : orderItemId.isNotEmpty
-          ? orderItemId
+          ? (normalizedCust.isEmpty
+                ? orderItemId
+                : '$orderItemId:cust:$normalizedCust')
           : 'legacy-$index';
       final existing = _lines.where((line) => line.key == key).firstOrNull;
 
@@ -73,6 +87,12 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
         existing.quantity += orderItem.quantity;
         continue;
       }
+
+      final maxStock = _maxStockForItemId(orderItemId);
+      final isLineAvailable =
+          menuItem != null &&
+          menuItem.isAvailable &&
+          (maxStock == null || maxStock > 0);
 
       _lines.add(
         _EditableIncomingItem(
@@ -82,10 +102,10 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
           price: orderItem.isRescueDeal
               ? orderItem.unitPrice
               : menuItem?.price ?? orderItem.unitPrice,
-          rescueDealId: int.tryParse(orderItem.rescueDealId ?? ""),
+          rescueDealId: int.tryParse(orderItem.rescueDealId ?? ''),
           quantity: orderItem.quantity,
-          customizations: _customizationsFor(orderItem),
-          isAvailable: menuItem?.isAvailable ?? false,
+          customizations: customizations,
+          isAvailable: isLineAvailable,
         ),
       );
     }
@@ -95,11 +115,9 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _currentLanguageCode = Localizations.localeOf(context).languageCode;
-    final menuById = <String, MenuItemModel>{
-      for (final item in widget.menuItems) _normalizedId(item.id): item,
-    };
     for (final line in _lines) {
-      final menuItem = menuById[line.itemId.toString()];
+      final id = line.itemId?.toString();
+      final menuItem = id == null ? null : _menuById[_normalizedId(id)];
       if (menuItem != null) {
         line.name = menuItem.getLocalizedName(_languageCode);
       }
@@ -113,6 +131,39 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
   String _normalizedId(String value) =>
       value.trim().replaceFirst(RegExp(r'^0+(?=\d)'), '');
 
+  int? _maxStockForItemId(String normalizedId) {
+    final menuItem = _menuById[normalizedId];
+    final shelfStock = menuItem?.stockQuantity;
+    if (shelfStock == null) return null;
+    return shelfStock + (_originalReservedByItemId[normalizedId] ?? 0);
+  }
+
+  int _currentQuantityForItemId(String normalizedId) {
+    var total = 0;
+    for (final line in _lines) {
+      if (line.itemId != null &&
+          _normalizedId(line.itemId.toString()) == normalizedId) {
+        total += line.quantity;
+      }
+    }
+    return total;
+  }
+
+  int? _remainingAddableForItemId(String normalizedId) {
+    final maxStock = _maxStockForItemId(normalizedId);
+    if (maxStock == null) return null;
+    final remaining = maxStock - _currentQuantityForItemId(normalizedId);
+    return remaining < 0 ? 0 : remaining;
+  }
+
+  bool _canAddMoreOfMenuItem(MenuItemModel item) {
+    final id = _normalizedId(item.id);
+    if (!item.isAvailable || int.tryParse(id) == null) return false;
+    final maxStock = _maxStockForItemId(id);
+    if (maxStock == null) return item.effectiveAvailability;
+    return _currentQuantityForItemId(id) < maxStock;
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -122,10 +173,7 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
   List<MenuItemModel> get _filteredMenuItems {
     final query = _searchQuery.trim().toLowerCase();
     return widget.menuItems
-        .where(
-          (item) =>
-              item.isAvailable && int.tryParse(_normalizedId(item.id)) != null,
-        )
+        .where(_canAddMoreOfMenuItem)
         .where((item) {
           if (query.isEmpty) return true;
           return item.name.toLowerCase().contains(query) ||
@@ -143,6 +191,14 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
     final itemId = int.tryParse(menuItemKey);
     if (itemId == null) return;
 
+    final maxStock = _maxStockForItemId(menuItemKey);
+    if (maxStock != null && _currentQuantityForItemId(menuItemKey) >= maxStock) {
+      setState(() {
+        _validationError = 'menu.stockLeft'.trParams({'count': '$maxStock'});
+      });
+      return;
+    }
+
     final existing = _lines
         .where((line) => line.key == menuItemKey)
         .firstOrNull;
@@ -158,7 +214,7 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
             name: menuItem.getLocalizedName(_languageCode),
             price: menuItem.price,
             quantity: 1,
-            isAvailable: menuItem.isAvailable,
+            isAvailable: true,
           ),
         );
       }
@@ -177,6 +233,16 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
   }
 
   void _increaseLine(_EditableIncomingItem line) {
+    final id = line.itemId == null ? null : _normalizedId(line.itemId.toString());
+    if (id != null) {
+      final maxStock = _maxStockForItemId(id);
+      if (maxStock != null && _currentQuantityForItemId(id) >= maxStock) {
+        setState(() {
+          _validationError = 'menu.stockLeft'.trParams({'count': '$maxStock'});
+        });
+        return;
+      }
+    }
     setState(() {
       _validationError = null;
       line.quantity += 1;
@@ -202,6 +268,17 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
     )) {
       setState(() => _validationError = 'orders.incoming.invalidItems'.tr);
       return;
+    }
+
+    for (final line in lines) {
+      final id = _normalizedId(line.itemId!.toString());
+      final maxStock = _maxStockForItemId(id);
+      if (maxStock != null && _currentQuantityForItemId(id) > maxStock) {
+        setState(() {
+          _validationError = 'menu.stockLeft'.trParams({'count': '$maxStock'});
+        });
+        return;
+      }
     }
 
     final items = lines
@@ -527,6 +604,9 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
         ? const Color(0xFFFFC45C)
         : const Color(0xFFB97900);
     final isInvalid = !line.isAvailable || line.itemId == null;
+    final id = line.itemId == null ? null : _normalizedId(line.itemId.toString());
+    final remainingAddable = id == null ? null : _remainingAddableForItemId(id);
+    final canIncrement = remainingAddable == null || remainingAddable > 0;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 10.h),
       decoration: BoxDecoration(
@@ -569,9 +649,21 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
                 ),
                 SizedBox(height: 2.h),
                 Text(
-                  '€${line.price.toStringAsFixed(2)}',
+                  remainingAddable != null
+                      ? '€${line.price.toStringAsFixed(2)} · ${'menu.stockLeft'.trParams({'count': '$remainingAddable'})}'
+                      : '€${line.price.toStringAsFixed(2)}',
                   style: TextStyle(color: textSecondary, fontSize: 10.5.sp),
                 ),
+                if (line.customizations != null &&
+                    line.customizations!.trim().isNotEmpty) ...[
+                  SizedBox(height: 2.h),
+                  Text(
+                    line.customizations!.trim(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: textSecondary, fontSize: 10.sp),
+                  ),
+                ],
                 if (isInvalid) ...[
                   SizedBox(height: 2.h),
                   Row(
@@ -613,6 +705,7 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
             line,
             textPrimary: textPrimary,
             textSecondary: textSecondary,
+            canIncrement: canIncrement,
           ),
         ],
       ),
@@ -623,6 +716,7 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
     _EditableIncomingItem line, {
     required Color textPrimary,
     required Color textSecondary,
+    required bool canIncrement,
   }) {
     return Container(
       height: 34.h,
@@ -661,10 +755,16 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
           ),
           IconButton(
             tooltip: 'common.add'.tr,
-            onPressed: () => _increaseLine(line),
+            onPressed: canIncrement ? () => _increaseLine(line) : null,
             padding: EdgeInsets.zero,
             constraints: BoxConstraints.tightFor(width: 30.w, height: 34.h),
-            icon: Icon(Icons.add_rounded, color: AppColors.primary, size: 16.w),
+            icon: Icon(
+              Icons.add_rounded,
+              color: canIncrement
+                  ? AppColors.primary
+                  : textSecondary.withValues(alpha: 0.4),
+              size: 16.w,
+            ),
           ),
         ],
       ),
@@ -677,6 +777,7 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
     Color textPrimary,
     Color textSecondary,
   ) {
+    final remaining = _remainingAddableForItemId(_normalizedId(item.id));
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -706,15 +807,30 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
               ),
               SizedBox(width: 9.w),
               Expanded(
-                child: Text(
-                  item.getLocalizedName(_languageCode),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: textPrimary,
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.getLocalizedName(_languageCode),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (remaining != null) ...[
+                      SizedBox(height: 1.h),
+                      Text(
+                        'menu.stockLeft'.trParams({'count': '$remaining'}),
+                        style: TextStyle(
+                          color: textSecondary,
+                          fontSize: 10.sp,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               Text(

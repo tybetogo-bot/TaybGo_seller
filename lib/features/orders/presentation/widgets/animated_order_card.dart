@@ -256,8 +256,12 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
 
   Future<void> _handleAcceptAction() async {
     final order = widget.order;
-    int? delayMinutes;
     final notifier = ref.read(ordersProvider.notifier);
+    if (order.hasActiveChangeRequest || !notifier.canAcceptOrder(order)) {
+      _showErrorSnackBar('orders.changeRequestPendingAcceptBlocked'.tr);
+      return;
+    }
+    int? delayMinutes;
     if (notifier.isDriverDispatchAvailableForOrder(order)) {
       delayMinutes = await showDriverDispatchDelaySelector(
         context,
@@ -582,6 +586,7 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
     // destructive command. Keep those choices behind their dedicated button
     // and selector instead of silently executing a status swipe.
     return widget.order.status != OrderStatusEnum.pending &&
+        !widget.order.hasActiveChangeRequest &&
         widget.order.allowedActions.isEmpty &&
         _getNextStatus() != null;
   }
@@ -727,8 +732,9 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
       case OrderStatusEnum.onTheWay:
         return 0.75;
       case OrderStatusEnum.delivered:
-      case OrderStatusEnum.restaurantDelivered:
         return 1.0;
+      case OrderStatusEnum.restaurantDelivered:
+        return widget.order.isReadyForPickupActive ? 0.75 : 1.0;
       case OrderStatusEnum.expired:
       case OrderStatusEnum.rejected:
       case OrderStatusEnum.cancelled:
@@ -831,8 +837,11 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
     final statusColor = _getStatusColor(status);
     final nextStatus = _getNextStatus();
     final primaryAction = _getPrimaryAction();
-    final isTerminal = status.isTerminal && primaryAction == null;
+    final isTerminal = order.isCompleted && primaryAction == null;
     final notifier = ref.read(ordersProvider.notifier);
+    final isAcceptBlocked =
+        primaryAction?.normalizedValue == 'ACCEPTED' &&
+        !notifier.canAcceptOrder(order);
     final canReject = notifier.canRejectOrder(order);
     final canCancel = notifier.canCancelOrder(order);
     final canReschedule = order.allowsAction('RESCHEDULE_DRIVER');
@@ -1171,7 +1180,8 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
                                     ],
                                   ),
 
-                                  if ((order.driverDispatchStatus != null ||
+                                  if (!order.isPickup &&
+                                      (order.driverDispatchStatus != null ||
                                           order.showPreparationEstimate) &&
                                       status != OrderStatusEnum.pending &&
                                       !order.isCompleted &&
@@ -1197,14 +1207,16 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
                                   if (primaryAction != null) ...[
                                     SizedBox(height: 14.h),
                                     _StatusActionButton(
-                                      onTap: _handlePrimaryAction,
+                                      onTap: isAcceptBlocked
+                                          ? null
+                                          : _handlePrimaryAction,
                                       isLoading: _isProcessing,
-                                      nextStatusLabel: _getActionLabel(
-                                        primaryAction,
-                                      ),
-                                      nextStatusIcon: _getActionIcon(
-                                        primaryAction,
-                                      ),
+                                      nextStatusLabel: isAcceptBlocked
+                                          ? 'orders.awaitingCustomerApproval'.tr
+                                          : _getActionLabel(primaryAction),
+                                      nextStatusIcon: isAcceptBlocked
+                                          ? Icons.hourglass_top_rounded
+                                          : _getActionIcon(primaryAction),
                                     ),
                                   ] else if (status ==
                                       OrderStatusEnum.expired) ...[
@@ -1502,7 +1514,7 @@ class _StatusActionButton extends StatelessWidget {
     required this.nextStatusIcon,
   });
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool isLoading;
   final String nextStatusLabel;
   final IconData nextStatusIcon;
@@ -1510,13 +1522,16 @@ class _StatusActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primaryColor = Theme.of(context).colorScheme.primary;
+    final isDisabled = isLoading || onTap == null;
     return GestureDetector(
-      onTap: isLoading ? null : onTap,
+      onTap: isDisabled ? null : onTap,
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 16.w),
         decoration: BoxDecoration(
-          color: primaryColor,
+          color: onTap == null
+              ? primaryColor.withValues(alpha: 0.45)
+              : primaryColor,
           borderRadius: BorderRadius.circular(10.r),
         ),
         child: isLoading
@@ -1535,20 +1550,26 @@ class _StatusActionButton extends StatelessWidget {
                 children: [
                   Icon(nextStatusIcon, size: 18.w, color: Colors.white),
                   SizedBox(width: 8.w),
-                  Text(
-                    nextStatusLabel,
-                    style: TextStyle(
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                  Flexible(
+                    child: Text(
+                      nextStatusLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
-                  SizedBox(width: 8.w),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 16.w,
-                    color: Colors.white.withValues(alpha: 0.8),
-                  ),
+                  if (onTap != null) ...[
+                    SizedBox(width: 8.w),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 16.w,
+                      color: Colors.white.withValues(alpha: 0.8),
+                    ),
+                  ],
                 ],
               ),
       ),

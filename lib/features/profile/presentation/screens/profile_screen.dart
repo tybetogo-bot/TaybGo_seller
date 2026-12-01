@@ -817,7 +817,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(result.failure?.message ?? 'errors.serverError'.tr),
+          content: Text(result.failure?.message ?? 'errors.server'.tr),
           backgroundColor: AppColors.error,
         ),
       );

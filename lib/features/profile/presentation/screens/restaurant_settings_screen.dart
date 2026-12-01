@@ -48,6 +48,18 @@ class _RestaurantSettingsScreenState
   static final DateTime _referenceMonday = DateTime(2024, 1, 1);
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final selected = ref.read(selectedRestaurantProvider);
+      if (selected != null) {
+        ref.read(restaurantProvider.notifier).fetchRestaurantById(selected.id);
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
@@ -854,23 +866,38 @@ class _RestaurantSettingsScreenState
       return;
     }
 
+    final minOrderText = _minOrderController.text.trim().replaceAll(',', '.');
+    double parsedMinOrder = 0.0;
+    if (minOrderText.isNotEmpty) {
+      final parsed = double.tryParse(minOrderText);
+      if (parsed == null || parsed < 0) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('validation.invalidPrice'.tr),
+              backgroundColor: AppColors.error,
+            ),
+          );
+        }
+        return;
+      }
+      parsedMinOrder = parsed;
+    }
+
     setState(() => _isSaving = true);
 
     // Prepare update data
     // Note: Address is a foreign key reference - include the existing ID if present
     final addressId = selectedRestaurant.addressData?.id;
-    final parsedMinOrder =
-        double.tryParse(_minOrderController.text.trim().replaceAll(',', '.')) ??
-        0.0;
+    final trimmedLogo = _logoUrl?.trim();
     final data = {
       'name': _nameController.text.trim(),
       if (_phoneController.text.trim().isNotEmpty)
         'phone': _phoneController.text.trim(),
-      if (_logoUrl != null && _logoUrl!.isNotEmpty) 'logo': _logoUrl,
+      'logo': (trimmedLogo == null || trimmedLogo.isEmpty) ? null : trimmedLogo,
       'delivery_enabled': _deliveryEnabled,
       'store_type': _storeType,
-      'min_order_amount': (parsedMinOrder < 0 ? 0.0 : parsedMinOrder)
-          .toStringAsFixed(2),
+      'min_order_amount': parsedMinOrder.toStringAsFixed(2),
       'work_hours': _buildWorkHoursPayload(),
       // PUT expects the writable address foreign key as address_id.
       if (addressId != null) 'address_id': addressId,
@@ -881,6 +908,7 @@ class _RestaurantSettingsScreenState
         .read(restaurantProvider.notifier)
         .updateRestaurant(selectedRestaurant.id, data);
 
+    if (!mounted) return;
     setState(() => _isSaving = false);
 
     // Check if update was successful

@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../app/router/routes.dart';
 import '../../../../core/i18n/i18n.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../../core/theme/theme.dart';
@@ -215,17 +213,28 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
     try {
+      final orderRestaurantId =
+          order.restaurantId ?? order.restaurant?.id.toString();
+      final selectedRestaurantId = ref.read(selectedRestaurantIdProvider);
+      final targetRestaurantId =
+          (orderRestaurantId != null && orderRestaurantId.isNotEmpty)
+          ? orderRestaurantId
+          : selectedRestaurantId;
+
       var menuItems = ref.read(menuProvider).items;
-      if (menuItems.isEmpty) {
-        final restaurantId =
-            order.restaurantId ??
-            order.restaurant?.id.toString() ??
-            ref.read(selectedRestaurantIdProvider);
-        if (restaurantId != null && restaurantId.isNotEmpty) {
+      final canReuseLoadedMenu =
+          menuItems.isNotEmpty &&
+          (orderRestaurantId == null ||
+              orderRestaurantId.isEmpty ||
+              orderRestaurantId == selectedRestaurantId);
+      if (!canReuseLoadedMenu) {
+        if (targetRestaurantId != null && targetRestaurantId.isNotEmpty) {
           final res = await ref
               .read(menuRepositoryProvider)
-              .getMenuItems(restaurantId);
+              .getMenuItems(targetRestaurantId);
           menuItems = res.data ?? const <MenuItemModel>[];
+        } else {
+          menuItems = const <MenuItemModel>[];
         }
       }
       if (!mounted) return;
@@ -622,6 +631,44 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
     _loadOrder();
   }
 
+  Future<void> _refreshOrder() async {
+    final requestedOrderId = widget.orderId;
+    final refreshed = await ref
+        .read(ordersProvider.notifier)
+        .fetchOrderById(requestedOrderId);
+    if (!mounted || widget.orderId != requestedOrderId) return;
+    if (refreshed != null) {
+      setState(() {
+        _loadedOrder = refreshed;
+      });
+    }
+  }
+
+  bool _isOrderGeneralMarket(OrderModel order) {
+    final embedded = order.restaurant;
+    if (embedded?.storeType != null) {
+      return embedded!.isGeneralMarket;
+    }
+    final orderRestaurantId = order.restaurantId ?? embedded?.id.toString();
+    if (orderRestaurantId != null && orderRestaurantId.isNotEmpty) {
+      final restaurantState = ref.read(restaurantProvider);
+      if (restaurantState is RestaurantLoaded) {
+        for (final restaurant in restaurantState.restaurants) {
+          if (restaurant.id == orderRestaurantId) {
+            return restaurant.isGeneralMarket;
+          }
+        }
+        if (restaurantState.selectedRestaurant?.id == orderRestaurantId) {
+          return restaurantState.selectedRestaurant!.isGeneralMarket;
+        }
+      }
+    }
+    if (order.restaurantId == null && order.restaurant == null) {
+      return ref.read(selectedRestaurantProvider)?.isGeneralMarket == true;
+    }
+    return false;
+  }
+
   Widget _buildOrderUnavailable({required bool isDark}) {
     return AppScaffold(
       appBar: AppAppBar(title: 'orders.orderDetails'.tr),
@@ -679,8 +726,7 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
   @override
   Widget build(BuildContext context) {
     ref.watch(translationsLoadedProvider);
-    final selectedRestaurant = ref.watch(selectedRestaurantProvider);
-    final isGeneralMarket = selectedRestaurant?.isGeneralMarket == true;
+    ref.watch(restaurantProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cachedOrder = ref.watch(orderByIdProvider(widget.orderId));
@@ -690,6 +736,7 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
       return _buildOrderUnavailable(isDark: isDark);
     }
 
+    final isGeneralMarket = _isOrderGeneralMarket(order);
     final notifier = ref.read(ordersProvider.notifier);
     final primaryAction = notifier.getPrimaryAllowedAction(order);
     final canAccept = notifier.canAcceptOrder(order);
@@ -706,43 +753,47 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
     return AppScaffold(
       appBar: AppAppBar(
         title: '${'orders.orderDetails'.tr} #${order.id}',
-        actions: showOrderApiDebugTools
-            ? [
-                IconButton(
-                  tooltip: 'Show API debug data',
-                  onPressed: _isLoadingDebugData
-                      ? null
-                      : () async {
-                          setState(() => _isLoadingDebugData = true);
-                          try {
-                            await showOrderApiDebugInspector(
-                              context: context,
-                              ref: ref,
-                              order: order,
-                            );
-                          } catch (e) {
-                            if (mounted) {
-                              _showErrorSnackBar('Debug fetch failed: $e');
-                            }
-                          } finally {
-                            if (mounted) {
-                              setState(() => _isLoadingDebugData = false);
-                            }
-                          }
-                        },
-                  icon: _isLoadingDebugData
-                      ? SizedBox(
-                          width: 18.w,
-                          height: 18.w,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: theme.colorScheme.primary,
-                          ),
-                        )
-                      : const Icon(Icons.data_object_rounded),
-                ),
-              ]
-            : null,
+        actions: [
+          IconButton(
+            tooltip: 'common.refresh'.tr,
+            onPressed: _isProcessing ? null : _refreshOrder,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+          if (showOrderApiDebugTools)
+            IconButton(
+              tooltip: 'Show API debug data',
+              onPressed: _isLoadingDebugData
+                  ? null
+                  : () async {
+                      setState(() => _isLoadingDebugData = true);
+                      try {
+                        await showOrderApiDebugInspector(
+                          context: context,
+                          ref: ref,
+                          order: order,
+                        );
+                      } catch (e) {
+                        if (mounted) {
+                          _showErrorSnackBar('Debug fetch failed: $e');
+                        }
+                      } finally {
+                        if (mounted) {
+                          setState(() => _isLoadingDebugData = false);
+                        }
+                      }
+                    },
+              icon: _isLoadingDebugData
+                  ? SizedBox(
+                      width: 18.w,
+                      height: 18.w,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: theme.colorScheme.primary,
+                      ),
+                    )
+                  : const Icon(Icons.data_object_rounded),
+            ),
+        ],
         // TODO: Re-enable print button when PDF generation is fully tested
         // actions: [
         //   IconButton(
@@ -766,9 +817,12 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
           ),
           child: FadeTransition(
             opacity: _fadeAnimation,
-            child: SingleChildScrollView(
-              padding: AppSpacing.screenPadding,
-              child: Column(
+            child: RefreshIndicator(
+              onRefresh: _refreshOrder,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: AppSpacing.screenPadding,
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Status timeline
@@ -917,6 +971,7 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
                     _OrderAttachmentsCard(
                       attachments: order.attachments,
                       isDark: isDark,
+                      onRefreshOrder: _refreshOrder,
                     ),
                     SizedBox(height: 20.h),
                   ],
@@ -972,6 +1027,7 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
                 ],
               ),
             ),
+            ),
           ),
         ),
       ),
@@ -981,21 +1037,7 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
   Widget _buildActionButtons(OrderModel order, bool isDark) {
     final status = order.status;
     final notifier = ref.read(ordersProvider.notifier);
-    final canEditOrder = order.isManual && !order.isCompleted && !order.isPaid;
     final actionButtons = <Widget>[];
-
-    if (canEditOrder) {
-      actionButtons.add(
-        AppButton(
-          label: 'orders.editOrder'.tr,
-          icon: Icons.edit_outlined,
-          variant: AppButtonVariant.secondary,
-          isLoading: _isProcessing,
-          onPressed: () => context.push(Routes.editOrderPath(order.id)),
-          isFullWidth: true,
-        ),
-      );
-    }
 
     if (status == OrderStatusEnum.expired) {
       actionButtons.add(
@@ -1027,7 +1069,8 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
         (order.allowsAction('CHANGE_REQUEST') ||
             (order.status == OrderStatusEnum.pending &&
                 !order.isPaid &&
-                order.allowsAction('EDIT')));
+                (order.allowsAction('EDIT') ||
+                    (order.isManual && order.allowedActions.isEmpty))));
     if (canChangeItems) {
       actionButtons.add(
         AppButton(
@@ -1058,9 +1101,7 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
               : _getActionIcon(
                   primaryAction,
                   order,
-                  isGeneralMarket:
-                      ref.read(selectedRestaurantProvider)?.isGeneralMarket ==
-                          true,
+                  isGeneralMarket: _isOrderGeneralMarket(order),
                 ),
           variant: isDanger
               ? AppButtonVariant.danger
@@ -3639,10 +3680,12 @@ class _OrderAttachmentsCard extends StatelessWidget {
   const _OrderAttachmentsCard({
     required this.attachments,
     required this.isDark,
+    required this.onRefreshOrder,
   });
 
   final List<OrderAttachment> attachments;
   final bool isDark;
+  final Future<void> Function() onRefreshOrder;
 
   Future<void> _openAttachment(
     BuildContext context,
@@ -3660,7 +3703,45 @@ class _OrderAttachmentsCard extends StatelessWidget {
           child: Stack(
             children: [
               InteractiveViewer(
-                child: Image.network(url, fit: BoxFit.contain),
+                child: Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return SizedBox(
+                      height: 240.h,
+                      child: const Center(child: CircularProgressIndicator()),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) => Padding(
+                    padding: EdgeInsets.fromLTRB(24.w, 64.h, 24.w, 28.h),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.broken_image_outlined,
+                          size: 42.w,
+                          color: AppColors.error,
+                        ),
+                        SizedBox(height: 12.h),
+                        Text(
+                          'errors.openLink'.tr,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13.sp),
+                        ),
+                        SizedBox(height: 12.h),
+                        TextButton.icon(
+                          onPressed: () {
+                            Navigator.pop(dialogContext);
+                            onRefreshOrder();
+                          },
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: Text('common.retry'.tr),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
               Positioned(
                 top: 0,
@@ -3702,8 +3783,26 @@ class _OrderAttachmentsCard extends StatelessWidget {
     }
 
     final uri = Uri.tryParse(url);
+    var launched = false;
     if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      try {
+        launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {
+        launched = false;
+      }
+    }
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('errors.openLink'.tr),
+          backgroundColor: AppColors.error,
+          action: SnackBarAction(
+            label: 'common.retry'.tr,
+            textColor: Colors.white,
+            onPressed: onRefreshOrder,
+          ),
+        ),
+      );
     }
   }
 
@@ -3770,49 +3869,55 @@ class _OrderAttachmentsCard extends StatelessWidget {
           for (var i = 0; i < attachments.length; i++) ...[
             if (i > 0)
               Divider(color: isDark ? DarkColors.border : LightColors.border),
-            Material(
-              color: Colors.transparent,
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: _buildLeadingPreview(context, attachments[i]),
-                title: Text(
-                  attachments[i].originalFilename,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w600,
-                    color: isDark
-                        ? DarkColors.textPrimary
-                        : LightColors.textPrimary,
+            Builder(
+              builder: (context) {
+                final hasUrl =
+                    attachments[i].downloadUrl?.trim().isNotEmpty ?? false;
+                return Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: _buildLeadingPreview(context, attachments[i]),
+                    title: Text(
+                      attachments[i].originalFilename,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.sp,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? DarkColors.textPrimary
+                            : LightColors.textPrimary,
+                      ),
+                    ),
+                    subtitle: Text(
+                      attachments[i].isImage
+                          ? 'orders.attachmentImageHint'.tr
+                          : 'orders.attachmentPdfHint'.tr,
+                      style: TextStyle(
+                        fontSize: 11.5.sp,
+                        color: isDark
+                            ? DarkColors.textSecondary
+                            : LightColors.textSecondary,
+                      ),
+                    ),
+                    trailing: hasUrl
+                        ? IconButton(
+                            icon: Icon(
+                              attachments[i].isImage
+                                  ? Icons.zoom_in_rounded
+                                  : Icons.open_in_new_rounded,
+                            ),
+                            onPressed: () =>
+                                _openAttachment(context, attachments[i]),
+                          )
+                        : null,
+                    onTap: hasUrl
+                        ? () => _openAttachment(context, attachments[i])
+                        : null,
                   ),
-                ),
-                subtitle: Text(
-                  attachments[i].isImage
-                      ? 'orders.attachmentImageHint'.tr
-                      : 'orders.attachmentPdfHint'.tr,
-                  style: TextStyle(
-                    fontSize: 11.5.sp,
-                    color: isDark
-                        ? DarkColors.textSecondary
-                        : LightColors.textSecondary,
-                  ),
-                ),
-                trailing: attachments[i].downloadUrl != null
-                    ? IconButton(
-                        icon: Icon(
-                          attachments[i].isImage
-                              ? Icons.zoom_in_rounded
-                              : Icons.open_in_new_rounded,
-                        ),
-                        onPressed: () =>
-                            _openAttachment(context, attachments[i]),
-                      )
-                    : null,
-                onTap: attachments[i].downloadUrl != null
-                    ? () => _openAttachment(context, attachments[i])
-                    : null,
-              ),
+                );
+              },
             ),
           ],
         ],

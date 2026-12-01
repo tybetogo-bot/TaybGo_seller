@@ -82,18 +82,27 @@ class CustomerOrdersApi {
   }
 
   /// Create a food order.
-  /// Pickup orders use `POST /api/seller/checkout/food/` without a drop-off
-  /// address; delivery orders create the drop-off address first then `POST /api/orders/`.
+  /// Pickup orders and unpaid manual delivery orders with a customer phone
+  /// route through `POST /api/seller/checkout/food/` so General Market stock is
+  /// checked and deducted atomically on creation. Paid manual delivery orders
+  /// continue to use `POST /api/orders/` until `/api/seller/checkout/food/`
+  /// supports `is_paid`.
   Future<OrderModel> createFoodOrder(FoodCheckoutRequest request) async {
     try {
-      if (request.isPickup) {
+      final useSellerCheckout =
+          request.isPickup ||
+          (!request.isPaid &&
+              (request.customerPhoneNumber?.trim().isNotEmpty ?? false));
+      if (useSellerCheckout) {
         final sellerPayload = request.toSellerCheckoutJson();
-        _log('Creating pickup order via $_sellerFoodCheckoutPath: $sellerPayload');
+        _log(
+          'Creating seller checkout order via $_sellerFoodCheckoutPath: $sellerPayload',
+        );
         final response = await _dio.post(
           _sellerFoodCheckoutPath,
           data: sellerPayload,
         );
-        _log('Create pickup order response status: ${response.statusCode}');
+        _log('Create seller checkout response status: ${response.statusCode}');
         return OrderModel.fromJson(response.data as Map<String, dynamic>);
       }
 

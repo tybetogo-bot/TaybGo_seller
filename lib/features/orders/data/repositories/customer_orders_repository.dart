@@ -188,9 +188,23 @@ class CustomerOrdersRepositoryImpl implements CustomerOrdersRepository {
 
       final apiError = e.error;
       if (e.response?.statusCode == 409) {
+        final candidate =
+            apiError is ApiException && apiError.message != 'An error occurred'
+            ? apiError.message
+            : errorMessage;
+        final normalized = candidate.toLowerCase();
+        final isRoleOrPhoneConflict =
+            normalized.contains('already has role') ||
+            (normalized.contains('phone') &&
+                (normalized.contains('already') ||
+                    normalized.contains('registered')));
         return (
           failure: ValidationFailure(
-            message: 'errors.auth.phoneAlreadyRegistered'.tr,
+            message: isRoleOrPhoneConflict
+                ? 'errors.auth.phoneAlreadyRegistered'.tr
+                : (candidate.trim().isNotEmpty
+                      ? candidate.trim()
+                      : 'errors.server'.tr),
           ),
           data: null,
         );

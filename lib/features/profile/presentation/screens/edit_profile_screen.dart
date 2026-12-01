@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/config/constants.dart';
 import '../../../../core/i18n/i18n.dart';
@@ -429,16 +428,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         primaryColor: primaryColor,
                       ),
                     ),
-                    SizedBox(height: 16.h),
-                    _SectionCard(
-                      title: 'onboarding.documentTitle'.tr,
-                      child: _RegistrationDocumentStatusCard(
-                        isDark: isDark,
-                        sellerProfileAsync: sellerProfileAsync,
-                        onRetry: () => ref.invalidate(sellerProfileProvider),
-                        onOpenDocument: _openDocument,
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -517,7 +506,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final normalizedEmail = rawEmail.trim().isEmpty
         ? null
         : ValidationPatterns.normalizeEmail(rawEmail);
-    if (userProfile.needsEmail && normalizedEmail == null) {
+    if (normalizedEmail == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('validation.required'.tr),
@@ -526,8 +515,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       );
       return;
     }
-    if (normalizedEmail != null &&
-        !ValidationPatterns.email.hasMatch(normalizedEmail)) {
+    if (!ValidationPatterns.email.hasMatch(normalizedEmail)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('validation.invalidEmail'.tr),
@@ -564,7 +552,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         );
     if (!updatedUser) {
       errorMessage =
-          ref.read(userProfileProvider).error ?? 'errors.serverError'.tr;
+          ref.read(userProfileProvider).error ?? 'errors.server'.tr;
     }
 
     if (errorMessage == null) {
@@ -579,7 +567,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
       if (!updatedSeller) {
         errorMessage =
-            ref.read(userProfileProvider).error ?? 'errors.serverError'.tr;
+            ref.read(userProfileProvider).error ?? 'errors.server'.tr;
       }
     }
 
@@ -593,7 +581,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
       if (restaurantResult.failure != null || restaurantResult.data == null) {
         errorMessage =
-            restaurantResult.failure?.message ?? 'errors.serverError'.tr;
+            restaurantResult.failure?.message ?? 'errors.server'.tr;
       } else {
         ref
             .read(restaurantProvider.notifier)
@@ -625,11 +613,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final parsedMinOrder =
         double.tryParse(_minOrderController.text.trim().replaceAll(',', '.')) ??
         0.0;
+    final trimmedLogo = _logoUrl?.trim();
     return {
       'name': _restaurantNameController.text.trim(),
       if (_restaurantPhoneController.text.trim().isNotEmpty)
         'phone': _restaurantPhoneController.text.trim(),
-      if (_logoUrl != null && _logoUrl!.trim().isNotEmpty) 'logo': _logoUrl,
+      'logo': (trimmedLogo == null || trimmedLogo.isEmpty) ? null : trimmedLogo,
       'delivery_enabled': _deliveryEnabled,
       'store_type': _storeType,
       'min_order_amount': (parsedMinOrder < 0 ? 0.0 : parsedMinOrder)
@@ -989,29 +978,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       open: _formatTime(openUtc),
       close: _formatTime(closeUtc),
     );
-  }
-
-  Future<void> _openDocument(BuildContext context, String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('profile.invalidDocumentUrl'.tr),
-          backgroundColor: AppColors.error,
-        ),
-      );
-      return;
-    }
-
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!launched && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('profile.documentOpenFailed'.tr),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    }
   }
 
   String _formatApiDate(DateTime date) {
@@ -1466,127 +1432,6 @@ class _AddressCard extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _RegistrationDocumentStatusCard extends StatelessWidget {
-  const _RegistrationDocumentStatusCard({
-    required this.isDark,
-    required this.sellerProfileAsync,
-    required this.onRetry,
-    required this.onOpenDocument,
-  });
-
-  final bool isDark;
-  final AsyncValue<BasicProfile?> sellerProfileAsync;
-  final VoidCallback onRetry;
-  final Future<void> Function(BuildContext context, String url) onOpenDocument;
-
-  @override
-  Widget build(BuildContext context) {
-    return sellerProfileAsync.when(
-      loading: () => Row(
-        children: [
-          const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          SizedBox(width: 10.w),
-          Expanded(
-            child: Text(
-              'common.loading'.tr,
-              style: TextStyle(
-                fontSize: 13.sp,
-                color: isDark
-                    ? DarkColors.textSecondary
-                    : LightColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      ),
-      error: (error, stackTrace) => Row(
-        children: [
-          Icon(Icons.error_outline, size: 18.w, color: AppColors.error),
-          SizedBox(width: 10.w),
-          Expanded(
-            child: Text(
-              'profile.registrationDocumentUnavailable'.tr,
-              style: TextStyle(
-                fontSize: 13.sp,
-                color: isDark
-                    ? DarkColors.textSecondary
-                    : LightColors.textSecondary,
-              ),
-            ),
-          ),
-          TextButton(onPressed: onRetry, child: Text('common.retry'.tr)),
-        ],
-      ),
-      data: (profile) {
-        final documentUrl = profile?.restaurantRegistrationLicenseDocument;
-        final hasDocument = documentUrl != null && documentUrl.isNotEmpty;
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 38.w,
-              height: 38.w,
-              decoration: BoxDecoration(
-                color: hasDocument
-                    ? AppColors.success.withValues(alpha: 0.12)
-                    : Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: Icon(
-                hasDocument
-                    ? Icons.verified_outlined
-                    : Icons.description_outlined,
-                size: 20.w,
-                color: hasDocument
-                    ? AppColors.success
-                    : Theme.of(context).colorScheme.primary,
-              ),
-            ),
-            SizedBox(width: 12.w),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    hasDocument
-                        ? 'profile.registrationDocumentAddedLocked'.tr
-                        : 'profile.registrationDocumentMissing'.tr,
-                    style: TextStyle(
-                      fontSize: 12.5.sp,
-                      color: isDark
-                          ? DarkColors.textSecondary
-                          : LightColors.textSecondary,
-                    ),
-                  ),
-                  if (hasDocument) ...[
-                    SizedBox(height: 10.h),
-                    TextButton(
-                      onPressed: () => onOpenDocument(context, documentUrl),
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text('common.open'.tr),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        );
-      },
     );
   }
 }

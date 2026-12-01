@@ -307,6 +307,7 @@ class OrderRestaurantModel {
   final String? phone;
   final String? status;
   final bool? deliveryEnabled;
+  final String? storeType;
   final DateTime? createdAt;
 
   const OrderRestaurantModel({
@@ -319,11 +320,15 @@ class OrderRestaurantModel {
     this.phone,
     this.status,
     this.deliveryEnabled,
+    this.storeType,
     this.createdAt,
   });
 
   /// Get address as display string
   String? get address => addressObject?.displayAddress;
+
+  bool get isGeneralMarket =>
+      storeType?.trim().toUpperCase() == 'GENERAL_MARKET';
 
   factory OrderRestaurantModel.fromJson(Map<String, dynamic> json) {
     // Parse address - can be a nested object or a string
@@ -345,6 +350,7 @@ class OrderRestaurantModel {
       status: json['status'] as String?,
       deliveryEnabled:
           json['delivery_enabled'] as bool? ?? json['deliveryEnabled'] as bool?,
+      storeType: (json['store_type'] ?? json['storeType'])?.toString(),
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
           : null,
@@ -1279,13 +1285,19 @@ extension OrderModelExtension on OrderModel {
   /// Calculate total with delivery fee and tips
   double get calculatedTotal => calculatedSubtotal + deliveryFee + tips;
 
+  /// Whether a pickup order is marked ready at the counter and still awaits handoff.
+  bool get isReadyForPickupActive =>
+      status == OrderStatusEnum.restaurantDelivered &&
+      (isPickup || allowsAction('COMPLETED'));
+
   /// Check if order is active (not completed or cancelled)
   bool get isActive =>
       status != OrderStatusEnum.delivered &&
-      status != OrderStatusEnum.restaurantDelivered &&
       status != OrderStatusEnum.expired &&
       status != OrderStatusEnum.rejected &&
-      status != OrderStatusEnum.cancelled;
+      status != OrderStatusEnum.cancelled &&
+      (status != OrderStatusEnum.restaurantDelivered ||
+          isReadyForPickupActive);
 
   /// Check if order is in "new/pending" state
   bool get isNew =>
@@ -1295,7 +1307,8 @@ extension OrderModelExtension on OrderModel {
   /// Check if order is completed
   bool get isCompleted =>
       status == OrderStatusEnum.delivered ||
-      status == OrderStatusEnum.restaurantDelivered ||
+      (status == OrderStatusEnum.restaurantDelivered &&
+          !isReadyForPickupActive) ||
       status == OrderStatusEnum.expired ||
       status == OrderStatusEnum.rejected ||
       status == OrderStatusEnum.cancelled;

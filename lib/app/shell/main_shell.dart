@@ -257,13 +257,26 @@ class _MainShellState extends ConsumerState<MainShell>
             bottomNavigationBar: const AppBottomNavBar(),
           );
 
-    final userProfileState = ref.watch(userProfileProvider);
-    final needsEmail = userProfileState.profile?.needsEmail == true;
-
     return IncomingOrderAlertHost(
-      child: Stack(
-        children: [shell, if (needsEmail) const MandatoryEmailGateOverlay()],
-      ),
+      child: MandatoryEmailGateWrapper(child: shell),
+    );
+  }
+}
+
+/// Enforces the mandatory email capture overlay across authenticated routes.
+class MandatoryEmailGateWrapper extends ConsumerWidget {
+  const MandatoryEmailGateWrapper({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final needsEmail = ref.watch(
+      userProfileProvider.select((state) => state.profile?.needsEmail == true),
+    );
+
+    return Stack(
+      children: [child, if (needsEmail) const MandatoryEmailGateOverlay()],
     );
   }
 }
@@ -296,6 +309,9 @@ class _MandatoryEmailGateOverlayState
     setState(() => _loggingOut = true);
     try {
       await ref.read(authProvider.notifier).logout();
+      if (mounted) {
+        GoRouter.maybeOf(context)?.go(Routes.login);
+      }
     } finally {
       if (mounted) {
         setState(() => _loggingOut = false);

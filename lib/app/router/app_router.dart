@@ -36,6 +36,7 @@ import '../../features/profile/presentation/screens/language_screen.dart';
 import '../../features/profile/presentation/screens/notifications_screen.dart';
 import '../../features/profile/presentation/screens/notification_settings_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../features/profile/presentation/screens/restaurant_settings_screen.dart';
 import '../../features/profile/presentation/screens/settings_screen.dart';
 import '../../features/earnings/presentation/screens/earnings_screen.dart';
 import '../../features/monthly_exports/presentation/monthly_exports_screen.dart';
@@ -87,7 +88,10 @@ class AppRouter {
         return null;
       }
 
-      // Auth routes - allow direct access
+      // Auth routes - allow direct access (registration redirects to login)
+      if (currentPath == Routes.register) {
+        return Routes.login;
+      }
       if (isAuthRoute) {
         print('🟢 [Router] Auth route - allowing direct access');
         return null;
@@ -212,7 +216,8 @@ class AppRouter {
       GoRoute(
         path: Routes.pendingReview,
         name: Routes.pendingReviewName,
-        builder: (context, state) => const PendingReviewScreen(),
+        builder: (context, state) =>
+            const MandatoryEmailGateWrapper(child: PendingReviewScreen()),
       ),
 
       // Standalone knowledge base (outside shell, for pending review)
@@ -226,7 +231,8 @@ class AppRouter {
       GoRoute(
         path: Routes.restaurantSelection,
         name: Routes.restaurantSelectionName,
-        builder: (context, state) => const RestaurantSelectionScreen(),
+        builder: (context, state) =>
+            const MandatoryEmailGateWrapper(child: RestaurantSelectionScreen()),
       ),
 
       // Public menu (outside shell - no authentication required)
@@ -368,7 +374,7 @@ class AppRouter {
               GoRoute(
                 path: 'restaurant',
                 name: Routes.restaurantSettingsName,
-                builder: (context, state) => const EditProfileScreen(),
+                builder: (context, state) => const RestaurantSettingsScreen(),
               ),
               GoRoute(
                 path: 'promotions',

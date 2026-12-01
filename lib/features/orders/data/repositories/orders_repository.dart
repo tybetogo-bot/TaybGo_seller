@@ -349,11 +349,31 @@ class OrdersRepositoryImpl implements OrdersRepository {
       return (failure: null, data: null);
     } on DioException catch (e) {
       final apiError = e.error;
-      if (apiError is ApiException &&
-          (apiError.statusCode ?? e.response?.statusCode) == 409) {
+      if ((apiError is ApiException &&
+              (apiError.statusCode ?? e.response?.statusCode) == 409) ||
+          e.response?.statusCode == 409) {
+        final rawMessage = apiError is ApiException
+            ? apiError.message
+            : (e.response?.data is Map
+                  ? ((e.response!.data as Map)['detail'] ??
+                            (e.response!.data as Map)['message'] ??
+                            (e.response!.data as Map)['error'] ??
+                            '')
+                        .toString()
+                  : '');
+        final normalized = rawMessage.toLowerCase();
+        final isRoleOrPhoneConflict =
+            normalized.contains('already has role') ||
+            (normalized.contains('phone') &&
+                (normalized.contains('already') ||
+                    normalized.contains('registered')));
         return (
           failure: ValidationFailure(
-            message: 'errors.auth.phoneAlreadyRegistered'.tr,
+            message: isRoleOrPhoneConflict
+                ? 'errors.auth.phoneAlreadyRegistered'.tr
+                : (rawMessage.trim().isNotEmpty
+                      ? rawMessage.trim()
+                      : 'errors.server'.tr),
           ),
           data: null,
         );
