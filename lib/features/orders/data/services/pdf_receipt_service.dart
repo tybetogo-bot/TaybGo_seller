@@ -151,18 +151,32 @@ class PdfReceiptService {
               _buildInfoRow('Phone', order.formattedPhone),
               pw.SizedBox(height: 16),
 
-              // Delivery address
-              _buildSectionTitle('DELIVERY ADDRESS'),
-              pw.SizedBox(height: 8),
-              if (order.dropoffAddress != null) ...[
+              // Fulfillment / Address section
+              if (order.isPickup) ...[
+                _buildSectionTitle('IN-STORE PICKUP'),
+                pw.SizedBox(height: 8),
                 pw.Text(
-                  order.dropoffAddress!.displayAddress,
+                  order.pickupAddress?.displayAddress.isNotEmpty == true
+                      ? order.pickupAddress!.displayAddress
+                      : (restaurantAddress?.trim().isNotEmpty == true
+                            ? restaurantAddress!.trim()
+                            : 'Pickup at store counter'),
                   style: _style(fontSize: 11),
                 ),
+                pw.SizedBox(height: 16),
               ] else ...[
-                pw.Text(order.fullAddress, style: _style(fontSize: 11)),
+                _buildSectionTitle('DELIVERY ADDRESS'),
+                pw.SizedBox(height: 8),
+                if (order.dropoffAddress != null) ...[
+                  pw.Text(
+                    order.dropoffAddress!.displayAddress,
+                    style: _style(fontSize: 11),
+                  ),
+                ] else ...[
+                  pw.Text(order.fullAddress, style: _style(fontSize: 11)),
+                ],
+                pw.SizedBox(height: 16),
               ],
-              pw.SizedBox(height: 16),
 
               _buildDivider(),
               pw.SizedBox(height: 16),
@@ -181,11 +195,21 @@ class PdfReceiptService {
               pw.SizedBox(height: 12),
               _buildPaymentSummary(
                 subtotal: subtotal,
-                deliveryFee: deliveryFee,
+                deliveryFee: order.isPickup ? 0 : deliveryFee,
                 discountAmount: discountAmount,
-                tip: tip,
+                tip: order.isPickup ? 0 : tip,
                 total: total,
                 isPaid: order.isPaid,
+                giftCardApplied: order.hasGiftCardPayment
+                    ? order.giftCardAmountApplied
+                    : null,
+                cardDue: (order.cardAmountDue ?? 0) > 0.0001
+                    ? order.cardAmountDue
+                    : null,
+                cashDue: (order.cashAmountDue ?? 0) > 0.0001
+                    ? order.cashAmountDue
+                    : null,
+                isFullGiftCard: order.isFullyPaidByGiftCard,
               ),
 
               // Notes if present
@@ -193,7 +217,9 @@ class PdfReceiptService {
                 pw.SizedBox(height: 16),
                 _buildDivider(),
                 pw.SizedBox(height: 16),
-                _buildSectionTitle('ORDER NOTES'),
+                _buildSectionTitle(
+                  order.isPickup ? 'PICKUP NOTES' : 'ORDER NOTES',
+                ),
                 pw.SizedBox(height: 8),
                 pw.Text(
                   order.notes!,
@@ -201,8 +227,8 @@ class PdfReceiptService {
                 ),
               ],
 
-              // Driver info if assigned
-              if (order.driver != null) ...[
+              // Driver info if assigned (delivery only)
+              if (!order.isPickup && order.driver != null) ...[
                 pw.SizedBox(height: 16),
                 _buildDivider(),
                 pw.SizedBox(height: 16),
@@ -389,7 +415,12 @@ class PdfReceiptService {
     required double tip,
     required double total,
     required bool isPaid,
+    double? giftCardApplied,
+    double? cardDue,
+    double? cashDue,
+    bool isFullGiftCard = false,
   }) {
+    final hasGiftCard = giftCardApplied != null && giftCardApplied > 0.0001;
     return pw.Column(
       children: [
         if (subtotal > 0)
@@ -423,7 +454,27 @@ class PdfReceiptService {
             ],
           ),
         ),
-        if (isPaid) ...[
+        if (hasGiftCard) ...[
+          pw.SizedBox(height: 4),
+          _buildSummaryRow(
+            isFullGiftCard
+                ? 'Gift Card (Full Coverage)'
+                : 'Gift Card Applied',
+            '-€${giftCardApplied.toStringAsFixed(2)}',
+            isDiscount: true,
+          ),
+        ],
+        if (cardDue != null && cardDue > 0.0001)
+          _buildSummaryRow(
+            isPaid ? 'Card Paid' : 'Card Due',
+            '€${cardDue.toStringAsFixed(2)}',
+          ),
+        if (cashDue != null && cashDue > 0.0001)
+          _buildSummaryRow(
+            isPaid ? 'Cash Paid' : 'Cash Due',
+            '€${cashDue.toStringAsFixed(2)}',
+          ),
+        if (isFullGiftCard || isPaid) ...[
           pw.SizedBox(height: 8),
           pw.Container(
             padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -436,7 +487,7 @@ class PdfReceiptService {
               mainAxisAlignment: pw.MainAxisAlignment.center,
               children: [
                 pw.Text(
-                  'PAID ONLINE',
+                  isFullGiftCard ? 'PAID WITH GIFT CARD' : 'PAID ONLINE',
                   style: _style(
                     fontSize: 10,
                     bold: true,

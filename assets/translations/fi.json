@@ -560,7 +560,17 @@
     "giftCardPartialPill": "Lahjakortti · Osittainen ({amount})",
     "pickupGiftCardFull": "Maksettu kokonaan lahjakortilla",
     "pickupGiftCardPlusCash": "Lahjakortti {gift} · Peri {cash}",
-    "pickupGiftCardPlusCard": "Lahjakortti {gift} · Loput verkossa"
+    "pickupGiftCardPlusCard": "Lahjakortti {gift} · Loput verkossa",
+    "awaitingCustomerPayment": "Odotetaan asiakkaan maksua",
+    "previousTotal": "Aiempi summa",
+    "priceDifference": "Erotus",
+    "changeReason": "Syy",
+    "changeReasonHint": "Valinnainen syy asiakkaan hyväksyntään",
+    "requestCustomerApproval": "Pyydä hyväksyntä",
+    "changeRequestSent": "Muutospyyntö lähetetty asiakkaalle hyväksyttäväksi.",
+    "pickupNotesHint": "esim. nouto- tai pakkausohjeet",
+    "deliveryNotesHint": "esim. soita ovikelloa kahdesti",
+    "printReceipt": "Tulosta kuitti"
   },
   "address": {
     "search": "Hae osoitetta...",
@@ -699,7 +709,8 @@
     "dailyStockDigestLowOnly": "{low} tuotetta on vähissä (≤ {threshold})",
     "reviewStock": "Tarkista varasto",
     "itemsCount": "{count} tuotetta",
-    "stockSyncFailed": "Varastomäärän tallennus epäonnistui. Palautettiin edellinen määrä."
+    "stockSyncFailed": "Varastomäärän tallennus epäonnistui. Palautettiin edellinen määrä.",
+    "tapPlusToAddFirstItem": "Lisää ensimmäinen tuote napauttamalla +"
   },
   "coupons": {
     "title": "Kupongit",
@@ -1656,7 +1667,9 @@
     "documentUploadFailed": "Asiakirjan lataus epäonnistui",
     "errorUploadingDocument": "Virhe asiakirjaa ladattaessa",
     "errorPickingPhoto": "Kuvaa ei voitu valita",
-    "errorPickingFile": "Tiedostoa ei voitu valita"
+    "errorPickingFile": "Tiedostoa ei voitu valita",
+    "uploadInProgressWait": "Odota, että asiakirjan lataus valmistuu.",
+    "birthdate": "Syntymäaika"
   },
   "pendingReview": {
     "title": "Tarkistettavana",
@@ -1700,6 +1713,9 @@
     "deliveryOrders": "{count} toimitus",
     "pickupOrders": "{count} nouto",
     "clearFilters": "Tyhjennä",
-    "shortDesc": "PDF- ja CSV-raportit"
+    "shortDesc": "Kuukausittaiset PDF-raportit"
+  },
+  "home": {
+    "minOrderBadge": "Min. €{amount}"
   }
 }

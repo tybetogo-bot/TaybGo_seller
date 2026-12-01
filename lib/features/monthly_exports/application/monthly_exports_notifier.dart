@@ -88,33 +88,47 @@ class MonthlyExportsNotifier extends Notifier<MonthlyExportsState> {
     );
 
     try {
-      final params = <String, dynamic>{
-        if (selectedRestaurantId != null && selectedRestaurantId.isNotEmpty)
-          'restaurant_id': selectedRestaurantId,
-        if (nextYear != null) 'year': nextYear,
-        if (nextMonth != null) 'month': nextMonth,
-      };
-      final response = await _dio.get(
-        ApiEndpoints.sellerMonthlyExports,
-        queryParameters: params,
-      );
-      if (!ref.mounted ||
-          !SessionLifecycle.instance.isAuthenticated(generation) ||
-          ref.read(selectedRestaurantIdProvider) != selectedRestaurantId) {
-        return;
-      }
+      final parsed = <SellerMonthlyExport>[];
+      var page = 1;
+      const maxPages = 20;
 
-      final data = response.data;
-      final listRaw = data is Map<String, dynamic>
-          ? (data['results'] as List?) ?? const []
-          : (data is List ? data : const []);
+      while (page <= maxPages) {
+        final params = <String, dynamic>{
+          if (selectedRestaurantId != null && selectedRestaurantId.isNotEmpty)
+            'restaurant_id': selectedRestaurantId,
+          if (nextYear != null) 'year': nextYear,
+          if (nextMonth != null) 'month': nextMonth,
+          if (page > 1) 'page': page,
+        };
+        final response = await _dio.get(
+          ApiEndpoints.sellerMonthlyExports,
+          queryParameters: params,
+        );
+        if (!ref.mounted ||
+            !SessionLifecycle.instance.isAuthenticated(generation) ||
+            ref.read(selectedRestaurantIdProvider) != selectedRestaurantId) {
+          return;
+        }
 
-      final parsed = listRaw
-          .whereType<Map>()
-          .map(
+        final data = response.data;
+        final listRaw = data is Map<String, dynamic>
+            ? (data['results'] as List?) ?? const []
+            : (data is List ? data : const []);
+
+        parsed.addAll(
+          listRaw.whereType<Map>().map(
             (e) => SellerMonthlyExport.fromJson(Map<String, dynamic>.from(e)),
-          )
-          .toList(growable: false);
+          ),
+        );
+
+        final nextUrl = data is Map<String, dynamic> ? data['next'] : null;
+        if (nextUrl == null ||
+            (nextUrl is String && nextUrl.trim().isEmpty) ||
+            listRaw.isEmpty) {
+          break;
+        }
+        page += 1;
+      }
 
       state = state.copyWith(exports: parsed, isLoading: false);
     } catch (e) {

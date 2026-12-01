@@ -17,6 +17,7 @@ import '../../../orders/data/models/order_model.dart';
 import '../../../orders/presentation/widgets/address_search_widget.dart';
 import '../../../restaurant/application/restaurant_state.dart';
 import '../../application/onboarding_notifier.dart';
+import '../../../profile/presentation/widgets/store_type_selector.dart';
 import '../widgets/document_upload_widget.dart';
 
 /// Onboarding screen for new sellers
@@ -90,9 +91,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _nextStep() {
     if (_isDocumentUploading) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please wait for document upload to finish.'),
-        ),
+        SnackBar(content: Text('onboarding.uploadInProgressWait'.tr)),
       );
       return;
     }
@@ -503,7 +502,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             // Birthdate (optional)
             AppTextField(
               controller: _birthdateController,
-              label: 'Birthdate (${'common.optional'.tr})',
+              label: '${'onboarding.birthdate'.tr} (${'common.optional'.tr})',
               hint: 'YYYY-MM-DD',
               prefixIcon: Icons.cake_outlined,
               readOnly: true,
@@ -661,28 +660,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             SizedBox(height: 16.h),
 
             // Store Type selector
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: _storeType,
-              decoration: InputDecoration(
-                labelText: 'store.storeType'.tr,
-                prefixIcon: const Icon(Icons.store_mall_directory_outlined),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-              ),
-              items: [
-                DropdownMenuItem(
-                  value: 'RESTAURANT',
-                  child: Text('store.typeRestaurant'.tr),
-                ),
-                DropdownMenuItem(
-                  value: 'GENERAL_MARKET',
-                  child: Text('store.typeGeneralMarket'.tr),
-                ),
-              ],
+            StoreTypeSelector(
+              value: _storeType,
+              isDark: isDark,
               onChanged: (value) {
-                if (value != null) setState(() => _storeType = value);
+                setState(() => _storeType = value);
               },
             ),
             SizedBox(height: 16.h),

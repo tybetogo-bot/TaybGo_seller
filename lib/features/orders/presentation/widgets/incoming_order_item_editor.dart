@@ -7,6 +7,31 @@ import '../../../menu/data/models/menu_item_model.dart' hide CustomizationType;
 import '../../data/models/food_checkout_model.dart';
 import '../../data/models/order_model.dart';
 
+class IncomingOrderEditResult {
+  const IncomingOrderEditResult({required this.items, this.reason});
+
+  final List<CartItem> items;
+  final String? reason;
+}
+
+/// Opens the item-only editor used from the incoming order experience and
+/// returns both the edited cart items and any optional change-request reason.
+Future<IncomingOrderEditResult?> showIncomingOrderItemEditorWithReason(
+  BuildContext context, {
+  required OrderModel order,
+  required List<MenuItemModel> menuItems,
+}) {
+  return showModalBottomSheet<IncomingOrderEditResult>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.28),
+    builder: (_) =>
+        _IncomingOrderItemEditor(order: order, menuItems: menuItems),
+  );
+}
+
 /// Opens the item-only editor used from the incoming order experience.
 ///
 /// Returning null means that the seller cancelled the editor. The returned
@@ -17,16 +42,13 @@ Future<List<CartItem>?> showIncomingOrderItemEditor(
   BuildContext context, {
   required OrderModel order,
   required List<MenuItemModel> menuItems,
-}) {
-  return showModalBottomSheet<List<CartItem>>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.28),
-    builder: (_) =>
-        _IncomingOrderItemEditor(order: order, menuItems: menuItems),
+}) async {
+  final result = await showIncomingOrderItemEditorWithReason(
+    context,
+    order: order,
+    menuItems: menuItems,
   );
+  return result?.items;
 }
 
 class _IncomingOrderItemEditor extends StatefulWidget {
@@ -45,12 +67,17 @@ class _IncomingOrderItemEditor extends StatefulWidget {
 
 class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _reasonController = TextEditingController();
   final List<_EditableIncomingItem> _lines = <_EditableIncomingItem>[];
   late final Map<String, MenuItemModel> _menuById;
   final Map<String, int> _originalReservedByItemId = <String, int>{};
+  late final double _originalLinesTotal;
   String _searchQuery = '';
   String _currentLanguageCode = 'en';
   String? _validationError;
+
+  bool get _usesChangeRequest =>
+      widget.order.allowsAction('CHANGE_REQUEST') || !widget.order.isManual;
 
   @override
   void initState() {
@@ -109,6 +136,10 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
         ),
       );
     }
+    _originalLinesTotal = _lines.fold<double>(
+      0.0,
+      (sum, line) => sum + (line.price * line.quantity),
+    );
   }
 
   @override
@@ -167,6 +198,7 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
   @override
   void dispose() {
     _searchController.dispose();
+    _reasonController.dispose();
     super.dispose();
   }
 
@@ -185,6 +217,13 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
 
   int get _totalQuantity =>
       _lines.fold<int>(0, (total, line) => total + line.quantity);
+
+  double get _currentLinesTotal => _lines.fold<double>(
+    0.0,
+    (sum, line) => sum + (line.price * line.quantity),
+  );
+
+  double get _estimatedDelta => _currentLinesTotal - _originalLinesTotal;
 
   void _addMenuItem(MenuItemModel menuItem) {
     final menuItemKey = _normalizedId(menuItem.id);
@@ -294,7 +333,13 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
           ),
         )
         .toList(growable: false);
-    Navigator.of(context).pop(items);
+    final trimmedReason = _reasonController.text.trim();
+    Navigator.of(context).pop(
+      IncomingOrderEditResult(
+        items: items,
+        reason: trimmedReason.isEmpty ? null : trimmedReason,
+      ),
+    );
   }
 
   @override
@@ -441,6 +486,45 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
                     SizedBox(height: 5.h),
                     _buildValidationMessage(_validationError!, textPrimary),
                   ],
+                  if (_usesChangeRequest) ...[
+                    SizedBox(height: 12.h),
+                    _buildSectionHeader(
+                      title: 'orders.changeReason'.tr,
+                      textPrimary: textPrimary,
+                      textSecondary: textSecondary,
+                    ),
+                    SizedBox(height: 6.h),
+                    TextField(
+                      key: const ValueKey('change-request-reason-input'),
+                      controller: _reasonController,
+                      maxLines: 2,
+                      textInputAction: TextInputAction.done,
+                      decoration: InputDecoration(
+                        hintText: 'orders.changeReasonHint'.tr,
+                        hintStyle: TextStyle(
+                          color: textSecondary,
+                          fontSize: 11.5.sp,
+                        ),
+                        filled: true,
+                        fillColor: softSurface,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12.w,
+                          vertical: 10.h,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12.r),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                      style: TextStyle(color: textPrimary, fontSize: 12.sp),
+                    ),
+                  ],
+                  SizedBox(height: 12.h),
+                  _buildDeltaPreview(
+                    softSurface: softSurface,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
+                  ),
                 ],
               ),
             ),
@@ -486,7 +570,9 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
                       onPressed: _submit,
                       icon: Icon(Icons.check_rounded, size: 18.w),
                       label: Text(
-                        'orders.incoming.saveItems'.tr,
+                        _usesChangeRequest
+                            ? 'orders.requestCustomerApproval'.tr
+                            : 'orders.incoming.saveItems'.tr,
                         style: TextStyle(
                           fontSize: 14.sp,
                           fontWeight: FontWeight.w700,
@@ -508,6 +594,50 @@ class _IncomingOrderItemEditorState extends State<_IncomingOrderItemEditor> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildDeltaPreview({
+    required Color softSurface,
+    required Color textPrimary,
+    required Color textSecondary,
+  }) {
+    final delta = _estimatedDelta;
+    final sign = delta > 0.005
+        ? '+'
+        : (delta < -0.005 ? '-' : '');
+    final deltaColor = delta.abs() < 0.005
+        ? textSecondary
+        : (delta > 0 ? AppColors.warningDark : AppColors.success);
+    return Container(
+      key: const ValueKey('change-request-delta-preview'),
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+      decoration: BoxDecoration(
+        color: softSurface,
+        borderRadius: BorderRadius.circular(12.r),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '€${_originalLinesTotal.toStringAsFixed(2)} -> €${_currentLinesTotal.toStringAsFixed(2)}',
+              style: TextStyle(
+                color: textPrimary,
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(
+            '$sign€${delta.abs().toStringAsFixed(2)}',
+            style: TextStyle(
+              color: deltaColor,
+              fontSize: 12.sp,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }

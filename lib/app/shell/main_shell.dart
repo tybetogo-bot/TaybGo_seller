@@ -46,11 +46,15 @@ class _MainShellState extends ConsumerState<MainShell>
   bool get _current =>
       mounted && SessionLifecycle.instance.isAuthenticated(_generation);
   late final void Function(RemoteMessage message) _foregroundMessageHandler;
+  late final NotificationsPollingNotifier _notificationsPollingNotifier;
 
   @override
   void initState() {
     super.initState();
     _generation = SessionLifecycle.instance.generation;
+    _notificationsPollingNotifier = ref.read(
+      notificationsPollingProvider.notifier,
+    );
     WidgetsBinding.instance.addObserver(this);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -72,10 +76,20 @@ class _MainShellState extends ConsumerState<MainShell>
         _showSupportNotificationBanner(message);
       }
 
-      if (notificationType == 'new_order' ||
-          notificationType == 'new-order' ||
-          notificationType == 'order_created' ||
-          notificationType == 'order-created') {
+      const orderRefreshPushTypes = <String>{
+        'new_order',
+        'new-order',
+        'order_created',
+        'order-created',
+        'order_change_applied',
+        'order_change_cancelled_order',
+        'order_change_declined',
+        'order_change_expired',
+        'order_change_payment_required',
+        'order_change_updated',
+      };
+      if (notificationType != null &&
+          orderRefreshPushTypes.contains(notificationType)) {
         // The alert host compares the refreshed snapshot with its baseline, so
         // only a genuinely new pending order opens the full-screen experience.
         unawaited(ref.read(ordersProvider.notifier).refreshOrders());
@@ -196,7 +210,7 @@ class _MainShellState extends ConsumerState<MainShell>
       PushNotificationService.instance.onForegroundMessage = null;
     }
     WidgetsBinding.instance.removeObserver(this);
-    ref.read(notificationsPollingProvider.notifier).stop();
+    _notificationsPollingNotifier.stop();
     super.dispose();
   }
 

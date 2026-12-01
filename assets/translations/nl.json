@@ -560,7 +560,17 @@
     "giftCardPartialPill": "Cadeaubon · Deels ({amount})",
     "pickupGiftCardFull": "Volledig betaald met cadeaubon",
     "pickupGiftCardPlusCash": "Cadeaubon {gift} · {cash} contant innen",
-    "pickupGiftCardPlusCard": "Cadeaubon {gift} · Rest online betaald"
+    "pickupGiftCardPlusCard": "Cadeaubon {gift} · Rest online betaald",
+    "awaitingCustomerPayment": "Wacht op betaling van klant",
+    "previousTotal": "Vorig totaal",
+    "priceDifference": "Verschil",
+    "changeReason": "Reden",
+    "changeReasonHint": "Optionele reden voor klantgoedkeuring",
+    "requestCustomerApproval": "Goedkeuring vragen",
+    "changeRequestSent": "Wijzigingsverzoek verzonden naar de klant voor goedkeuring.",
+    "pickupNotesHint": "bijv. afhaalinstructies voor de balie of verpakking",
+    "deliveryNotesHint": "bijv. tweemaal aanbellen of bij receptie afgeven",
+    "printReceipt": "Bon afdrukken"
   },
   "address": {
     "search": "Adres zoeken...",
@@ -699,7 +709,8 @@
     "dailyStockDigestLowOnly": "{low} artikelen hebben lage voorraad (≤ {threshold})",
     "reviewStock": "Voorraad bekijken",
     "itemsCount": "{count} artikelen",
-    "stockSyncFailed": "Voorraadwijziging kon niet worden opgeslagen. Teruggezet naar vorige hoeveelheid."
+    "stockSyncFailed": "Voorraadwijziging kon niet worden opgeslagen. Teruggezet naar vorige hoeveelheid.",
+    "tapPlusToAddFirstItem": "Tik op + om je eerste item toe te voegen"
   },
   "coupons": {
     "title": "Kortingsbonnen",
@@ -1656,7 +1667,9 @@
     "documentUploadFailed": "Document upload mislukt",
     "errorUploadingDocument": "Fout bij het uploaden van het document",
     "errorPickingPhoto": "Foto kiezen mislukt",
-    "errorPickingFile": "Bestand kiezen mislukt"
+    "errorPickingFile": "Bestand kiezen mislukt",
+    "uploadInProgressWait": "Wacht tot het uploaden van het document is voltooid.",
+    "birthdate": "Geboortedatum"
   },
   "pendingReview": {
     "title": "In beoordeling",
@@ -1700,6 +1713,9 @@
     "deliveryOrders": "{count} bezorging",
     "pickupOrders": "{count} afhaal",
     "clearFilters": "Wissen",
-    "shortDesc": "PDF- & CSV-overzichten"
+    "shortDesc": "Maandelijkse PDF-overzichten"
+  },
+  "home": {
+    "minOrderBadge": "Min. €{amount}"
   }
 }

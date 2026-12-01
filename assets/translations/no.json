@@ -560,7 +560,17 @@
     "giftCardPartialPill": "Gavekort · Delvis ({amount})",
     "pickupGiftCardFull": "Fullt betalt med gavekort",
     "pickupGiftCardPlusCash": "Gavekort {gift} · Krev {cash} kontant",
-    "pickupGiftCardPlusCard": "Gavekort {gift} · Resten betalt på nett"
+    "pickupGiftCardPlusCard": "Gavekort {gift} · Resten betalt på nett",
+    "awaitingCustomerPayment": "Venter på betaling fra kunde",
+    "previousTotal": "Tidligere total",
+    "priceDifference": "Forskjell",
+    "changeReason": "Årsak",
+    "changeReasonHint": "Valgfri årsak for kundegodkjenning",
+    "requestCustomerApproval": "Be om godkjenning",
+    "changeRequestSent": "Endringsforespørsel sendt til kunden for godkjenning.",
+    "pickupNotesHint": "f.eks. henteinstruksjoner ved disken",
+    "deliveryNotesHint": "f.eks. ring på to ganger eller lever i resepsjonen",
+    "printReceipt": "Skriv ut kvittering"
   },
   "address": {
     "search": "Søk adresse...",
@@ -699,7 +709,8 @@
     "dailyStockDigestLowOnly": "{low} varer har lav beholdning (≤ {threshold})",
     "reviewStock": "Se over lager",
     "itemsCount": "{count} varer",
-    "stockSyncFailed": "Kunne ikke lagre lagerendring. Tilbakestilt til forrige antall."
+    "stockSyncFailed": "Kunne ikke lagre lagerendring. Tilbakestilt til forrige antall.",
+    "tapPlusToAddFirstItem": "Trykk på + for å legge til den første varen"
   },
   "coupons": {
     "title": "Kuponer",
@@ -1656,7 +1667,9 @@
     "documentUploadFailed": "Opplasting av dokument mislyktes",
     "errorUploadingDocument": "Feil ved opplasting av dokument",
     "errorPickingPhoto": "Kunne ikke velge bilde",
-    "errorPickingFile": "Kunne ikke velge fil"
+    "errorPickingFile": "Kunne ikke velge fil",
+    "uploadInProgressWait": "Vent til dokumentopplastingen er fullført.",
+    "birthdate": "Fødselsdato"
   },
   "pendingReview": {
     "title": "Under vurdering",
@@ -1700,6 +1713,9 @@
     "deliveryOrders": "{count} levering",
     "pickupOrders": "{count} henting",
     "clearFilters": "Tøm",
-    "shortDesc": "PDF- og CSV-rapporter"
+    "shortDesc": "Månedlige PDF-rapporter"
+  },
+  "home": {
+    "minOrderBadge": "Min. €{amount}"
   }
 }

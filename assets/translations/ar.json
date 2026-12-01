@@ -559,7 +559,17 @@
     "giftCardPartialPill": "بطاقة هدية · جزئي ({amount})",
     "pickupGiftCardFull": "مدفوع بالكامل ببطاقة هدية",
     "pickupGiftCardPlusCash": "بطاقة هدية {gift} · تحصيل {cash} نقداً",
-    "pickupGiftCardPlusCard": "بطاقة هدية {gift} · الباقي مدفوع أونلاين"
+    "pickupGiftCardPlusCard": "بطاقة هدية {gift} · الباقي مدفوع أونلاين",
+    "awaitingCustomerPayment": "بانتظار دفع العميل",
+    "previousTotal": "الإجمالي السابق",
+    "priceDifference": "الفرق",
+    "changeReason": "السبب",
+    "changeReasonHint": "سبب اختياري لموافقة العميل (مثال: نفاد الصنف)",
+    "requestCustomerApproval": "طلب موافقة العميل",
+    "changeRequestSent": "تم إرسال طلب التعديل إلى العميل للموافقة.",
+    "pickupNotesHint": "مثال: تعليمات الاستلام أو التغليف",
+    "deliveryNotesHint": "مثال: اضغط الجرس مرتين أو اتركها عند الاستقبال",
+    "printReceipt": "طباعة الإيصال"
   },
   "address": {
     "search": "بحث...",
@@ -698,7 +708,8 @@
     "dailyStockDigestLowOnly": "{low} منتجات مخزونها منخفض (≤ {threshold})",
     "reviewStock": "مراجعة المخزون",
     "itemsCount": "{count} عنصر",
-    "stockSyncFailed": "تعذر حفظ تعديل المخزون. تم الرجوع للكمية السابقة."
+    "stockSyncFailed": "تعذر حفظ تعديل المخزون. تم الرجوع للكمية السابقة.",
+    "tapPlusToAddFirstItem": "اضغط + لإضافة أول صنف"
   },
   "coupons": {
     "title": "الكوبونات",
@@ -1738,7 +1749,9 @@
     "documentUploadFailed": "فشل رفع الوثيقة",
     "errorUploadingDocument": "حدث خطأ أثناء رفع الوثيقة",
     "errorPickingPhoto": "فشل اختيار الصورة",
-    "errorPickingFile": "فشل اختيار الملف"
+    "errorPickingFile": "فشل اختيار الملف",
+    "uploadInProgressWait": "يرجى الانتظار حتى يكتمل رفع المستند.",
+    "birthdate": "تاريخ الميلاد"
   },
   "pendingReview": {
     "title": "قيد المراجعة",
@@ -1878,6 +1891,9 @@
     "deliveryOrders": "{count} توصيل",
     "pickupOrders": "{count} استلام",
     "clearFilters": "مسح",
-    "shortDesc": "كشوفات PDF و CSV"
+    "shortDesc": "كشوفات PDF شهرية"
+  },
+  "home": {
+    "minOrderBadge": "الحد الأدنى €{amount}"
   }
 }

@@ -560,7 +560,17 @@
     "giftCardPartialPill": "Gavekort · Delvis ({amount})",
     "pickupGiftCardFull": "Fuldt betalt med gavekort",
     "pickupGiftCardPlusCash": "Gavekort {gift} · Opkræv {cash} kontant",
-    "pickupGiftCardPlusCard": "Gavekort {gift} · Rest betalt online"
+    "pickupGiftCardPlusCard": "Gavekort {gift} · Rest betalt online",
+    "awaitingCustomerPayment": "Afventer kundens betaling",
+    "previousTotal": "Tidligere total",
+    "priceDifference": "Forskel",
+    "changeReason": "Årsag",
+    "changeReasonHint": "Valgfri årsag til kundegodkendelse",
+    "requestCustomerApproval": "Anmod om godkendelse",
+    "changeRequestSent": "Ændringsanmodning sendt til kunden til godkendelse.",
+    "pickupNotesHint": "f.eks. bemærkninger til afhentning ved disken",
+    "deliveryNotesHint": "f.eks. ring på to gange eller aflever i receptionen",
+    "printReceipt": "Udskriv kvittering"
   },
   "address": {
     "search": "Søg adresse...",
@@ -699,7 +709,8 @@
     "dailyStockDigestLowOnly": "{low} varer har lavt lager (≤ {threshold})",
     "reviewStock": "Gennemgå lager",
     "itemsCount": "{count} varer",
-    "stockSyncFailed": "Kunne ikke gemme lagerændring. Gendannet til forrige antal."
+    "stockSyncFailed": "Kunne ikke gemme lagerændring. Gendannet til forrige antal.",
+    "tapPlusToAddFirstItem": "Tryk på + for at tilføje din første vare"
   },
   "coupons": {
     "title": "Kuponer",
@@ -1656,7 +1667,9 @@
     "documentUploadFailed": "Dokumentupload mislykkedes",
     "errorUploadingDocument": "Fejl ved upload af dokument",
     "errorPickingPhoto": "Kunne ikke vælge foto",
-    "errorPickingFile": "Kunne ikke vælge fil"
+    "errorPickingFile": "Kunne ikke vælge fil",
+    "uploadInProgressWait": "Vent venligst på, at dokumentuploaden er færdig.",
+    "birthdate": "Fødselsdato"
   },
   "pendingReview": {
     "title": "Under gennemgang",
@@ -1700,6 +1713,9 @@
     "deliveryOrders": "{count} levering",
     "pickupOrders": "{count} afhentning",
     "clearFilters": "Ryd",
-    "shortDesc": "PDF- & CSV-opgørelser"
+    "shortDesc": "Månedlige PDF-opgørelser"
+  },
+  "home": {
+    "minOrderBadge": "Min. €{amount}"
   }
 }

@@ -43,6 +43,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
   final _customerNameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _tipsController = TextEditingController(text: '0.00');
+  final _notesController = TextEditingController();
   Timer? _previewDebounce;
   String? _scheduledPricingFingerprint;
 
@@ -77,6 +78,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
   void _setupChangeListeners() {
     _customerNameController.addListener(_markChangedAfterHydration);
     _phoneController.addListener(_markChangedAfterHydration);
+    _notesController.addListener(_markChangedAfterHydration);
   }
 
   void _markChangedAfterHydration() {
@@ -146,6 +148,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
     _tipsController.text = _isPickup
         ? '0.00'
         : order.tips.toStringAsFixed(2);
+    _notesController.text = order.notes ?? '';
 
     _selectedCountry = phoneParts.country;
     _selectedAddress = _isPickup ? null : address;
@@ -191,6 +194,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
     _customerNameController.dispose();
     _phoneController.dispose();
     _tipsController.dispose();
+    _notesController.dispose();
     final notifier = _customerOrdersNotifier;
     if (notifier != null) {
       Future.microtask(notifier.clearPreview);
@@ -707,6 +711,9 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
             ? int.tryParse(selectedCoupon.id)
             : null,
         couponCode: selectedCoupon?.code,
+        notes: _notesController.text.trim().isEmpty
+            ? null
+            : _notesController.text.trim(),
       );
 
       // Create the order
@@ -1501,6 +1508,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
                 label: _customerAddressLabel(),
               ),
         items: cartItems.isEmpty ? null : cartItems,
+        notes: _notesController.text.trim(),
         includeCoupon: selectedCoupon != null,
         couponId: selectedCoupon != null
             ? int.tryParse(selectedCoupon.id)
@@ -1967,6 +1975,21 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
 
                             SizedBox(height: 24.h),
                           ],
+
+                          AppTextField(
+                            key: const ValueKey('manual-order-notes-input'),
+                            controller: _notesController,
+                            label: _isPickup
+                                ? 'orders.pickupNotes'.tr
+                                : 'orders.orderNotes'.tr,
+                            hint: _isPickup
+                                ? 'orders.pickupNotesHint'.tr
+                                : 'orders.deliveryNotesHint'.tr,
+                            prefixIcon: Icons.note_alt_outlined,
+                            maxLines: 2,
+                            minLines: 1,
+                          ),
+                          SizedBox(height: 24.h),
 
                           // Order Summary
                           _SectionTitle(

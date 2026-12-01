@@ -574,7 +574,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                                     )
                                   else
                                     Text(
-                                      'Tap + to add your first item',
+                                      'menu.tapPlusToAddFirstItem'.tr,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 14.sp,

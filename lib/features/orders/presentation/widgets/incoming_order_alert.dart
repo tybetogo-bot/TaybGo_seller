@@ -245,10 +245,14 @@ class _IncomingOrderAlertHostState
     return success;
   }
 
-  Future<bool> _editOrderItems(OrderModel order, List<CartItem> items) async {
+  Future<bool> _editOrderItems(
+    OrderModel order,
+    List<CartItem> items, {
+    String? reason,
+  }) async {
     return ref
         .read(ordersProvider.notifier)
-        .editPendingOrderItems(order.id, items);
+        .editPendingOrderItems(order.id, items, reason: reason);
   }
 
   Future<List<MenuItemModel>> _loadMenuItems(OrderModel order) async {
@@ -362,7 +366,11 @@ class IncomingOrderAlert extends StatefulWidget {
   final Future<bool> Function(OrderModel order, int? delayMinutes) onAccept;
   final Future<bool> Function(OrderModel order) onReject;
   final void Function(OrderModel order) onDismiss;
-  final Future<bool> Function(OrderModel order, List<CartItem> items)?
+  final Future<bool> Function(
+    OrderModel order,
+    List<CartItem> items, {
+    String? reason,
+  })?
   onEditItems;
   final List<MenuItemModel> menuItems;
   final Future<List<MenuItemModel>> Function(OrderModel order)? loadMenuItems;
@@ -537,24 +545,32 @@ class _IncomingOrderAlertState extends State<IncomingOrderAlert>
       }
       if (!mounted) return;
 
-      final editedItems = await showIncomingOrderItemEditor(
+      final editResult = await showIncomingOrderItemEditorWithReason(
         context,
         order: order,
         menuItems: menuItems,
       );
       if (!mounted) return;
 
-      if (editedItems == null) {
+      if (editResult == null) {
         setState(() => _isProcessing = false);
         return;
       }
 
-      final success = await widget.onEditItems!(order, editedItems);
+      final usesChangeRequest =
+          order.allowsAction('CHANGE_REQUEST') || !order.isManual;
+      final success = await widget.onEditItems!(
+        order,
+        editResult.items,
+        reason: editResult.reason,
+      );
       if (!mounted) return;
       setState(() {
         _isProcessing = false;
         if (success) {
-          _actionNotice = 'orders.incoming.itemsUpdated'.tr;
+          _actionNotice = usesChangeRequest
+              ? 'orders.changeRequestSent'.tr
+              : 'orders.incoming.itemsUpdated'.tr;
         } else {
           _actionError =
               widget.errorMessage?.call() ??
@@ -737,13 +753,15 @@ class _IncomingOrderAlertState extends State<IncomingOrderAlert>
                 ),
                 SizedBox(height: 14.h),
                 _buildOrderCard(order, textPrimary, textSecondary),
-                SizedBox(height: 12.h),
-                IncomingOrderTimer(
-                  order: order,
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                  onRefresh: widget.onRefresh,
-                ),
+                if (!_isPickupOrder(order)) ...[
+                  SizedBox(height: 12.h),
+                  IncomingOrderTimer(
+                    order: order,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
+                    onRefresh: widget.onRefresh,
+                  ),
+                ],
                 if (_actionError != null) ...[
                   SizedBox(height: 8.h),
                   _buildErrorMessage(_actionError!),
@@ -919,55 +937,69 @@ class _IncomingOrderAlertState extends State<IncomingOrderAlert>
               ),
             ],
           ),
-          if (order.hasGiftCardPayment) ...[
+          if (order.hasGiftCardPayment || order.attachments.isNotEmpty) ...[
             SizedBox(height: 8.h),
             Wrap(
               spacing: 6.w,
               runSpacing: 6.h,
               children: [
-                _SmallPill(
-                  icon: Icons.card_giftcard_rounded,
-                  label: order.isFullyPaidByGiftCard
-                      ? 'orders.giftCardFullBadge'.tr
-                      : 'orders.giftCardPartialBadge'.tr,
-                  color: order.isFullyPaidByGiftCard
-                      ? AppColors.success
-                      : AppColors.primary,
-                ),
+                if (order.hasGiftCardPayment)
+                  _SmallPill(
+                    icon: Icons.card_giftcard_rounded,
+                    label: order.isFullyPaidByGiftCard
+                        ? 'orders.giftCardFullBadge'.tr
+                        : 'orders.giftCardPartialBadge'.tr,
+                    color: order.isFullyPaidByGiftCard
+                        ? AppColors.success
+                        : AppColors.primary,
+                  ),
+                if (order.attachments.isNotEmpty)
+                  _SmallPill(
+                    icon: Icons.attach_file_rounded,
+                    label: order.attachments.length == 1
+                        ? 'orders.attachmentSingle'.tr
+                        : 'orders.attachmentsCount'.trParams({
+                            'count': '${order.attachments.length}',
+                          }),
+                    color: AppColors.info,
+                  ),
               ],
             ),
           ],
           SizedBox(height: 16.h),
           _buildItemSummary(order, textPrimary, textSecondary),
           SizedBox(height: 8.h),
-          Theme(
-            data: theme.copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: EdgeInsets.only(bottom: 12.h),
-              title: Text(
-                'orders.orderDetails'.tr,
-                style: TextStyle(color: textSecondary, fontSize: 12.sp),
-              ),
-              children: [
-                _InfoRow(
-                  icon: Icons.person_outline_rounded,
-                  label: 'orders.customerName'.tr,
-                  value: order.customerName,
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
+          Material(
+            type: MaterialType.transparency,
+            child: Theme(
+              data: theme.copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.only(bottom: 12.h),
+                title: Text(
+                  'orders.orderDetails'.tr,
+                  style: TextStyle(color: textSecondary, fontSize: 12.sp),
                 ),
-                if (!_isPickupOrder(order)) ...[
-                  SizedBox(height: 8.h),
+                children: [
                   _InfoRow(
-                    icon: Icons.location_on_outlined,
-                    label: 'orders.deliveryAddress'.tr,
-                    value: _addressLabel(order),
+                    icon: Icons.person_outline_rounded,
+                    label: 'orders.customerName'.tr,
+                    value: order.customerName,
                     textPrimary: textPrimary,
                     textSecondary: textSecondary,
                   ),
+                  if (!_isPickupOrder(order)) ...[
+                    SizedBox(height: 8.h),
+                    _InfoRow(
+                      icon: Icons.location_on_outlined,
+                      label: 'orders.deliveryAddress'.tr,
+                      value: _addressLabel(order),
+                      textPrimary: textPrimary,
+                      textSecondary: textSecondary,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           SizedBox(height: 12.h),
@@ -1030,6 +1062,30 @@ class _IncomingOrderAlertState extends State<IncomingOrderAlert>
                 ),
               ],
             ),
+            if ((order.cardAmountDue ?? 0) > 0.0001) ...[
+              SizedBox(height: 2.h),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'orders.cardDue'.tr,
+                    style: TextStyle(
+                      color: AppColors.warningDark,
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    '€${order.cardAmountDue!.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      color: AppColors.warningDark,
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if ((order.cashAmountDue ?? 0) > 0) ...[
               SizedBox(height: 2.h),
               Row(

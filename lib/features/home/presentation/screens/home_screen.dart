@@ -225,8 +225,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                         if (selectedRestaurant.minimumOrder > 0)
                                           _HeaderStorePill(
                                             icon: Icons.shopping_bag_outlined,
-                                            label:
-                                                'Min €${selectedRestaurant.minimumOrder.toStringAsFixed(2)}',
+                                            label: 'home.minOrderBadge'.trParams({
+                                              'amount': selectedRestaurant
+                                                  .minimumOrder
+                                                  .toStringAsFixed(2),
+                                            }),
                                             isDark: isDark,
                                             highlight: false,
                                             primaryColor: primaryColor,

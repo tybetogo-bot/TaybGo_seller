@@ -337,25 +337,12 @@ void main() {
         expect(unpaidOrder.id, '801');
 
         final paidPaths = <String>[];
+        Map<String, dynamic>? paidPayload;
         final dioPaid = Dio()
           ..httpClientAdapter = _MockDioAdapter((options, _) {
             paidPaths.add(options.path);
-            if (options.path == '/api/addresses/') {
-              return ResponseBody.fromString(
-                jsonEncode({
-                  'id': 99,
-                  'label': 'Home',
-                  'lat': '48.208200',
-                  'lng': '16.373800',
-                  'full_address': 'Stephansplatz 1, Wien',
-                }),
-                201,
-                headers: {
-                  Headers.contentTypeHeader: [Headers.jsonContentType],
-                },
-              );
-            }
-            if (options.path == '/api/orders/') {
+            if (options.path == '/api/seller/checkout/food/') {
+              paidPayload = Map<String, dynamic>.from(options.data as Map);
               return ResponseBody.fromString(
                 jsonEncode({
                   'id': 802,
@@ -398,8 +385,74 @@ void main() {
           ),
         );
 
-        expect(paidPaths, ['/api/addresses/', '/api/orders/']);
+        expect(paidPaths, ['/api/seller/checkout/food/']);
+        expect(paidPayload?['is_paid'], isTrue);
         expect(paidOrder.id, '802');
+
+        final noPhonePaths = <String>[];
+        final dioNoPhonePaid = Dio()
+          ..httpClientAdapter = _MockDioAdapter((options, _) {
+            noPhonePaths.add(options.path);
+            if (options.path == '/api/addresses/') {
+              return ResponseBody.fromString(
+                jsonEncode({
+                  'id': 99,
+                  'label': 'Home',
+                  'lat': '48.208200',
+                  'lng': '16.373800',
+                  'full_address': 'Stephansplatz 1, Wien',
+                }),
+                201,
+                headers: {
+                  Headers.contentTypeHeader: [Headers.jsonContentType],
+                },
+              );
+            }
+            if (options.path == '/api/orders/') {
+              return ResponseBody.fromString(
+                jsonEncode({
+                  'id': 803,
+                  'created_at': '2026-12-01T08:00:00Z',
+                  'order_type': 'FOOD',
+                  'fulfillment_type': 'DELIVERY',
+                  'status': 'PENDING',
+                  'is_manual': true,
+                  'is_paid': true,
+                  'items': const [],
+                }),
+                201,
+                headers: {
+                  Headers.contentTypeHeader: [Headers.jsonContentType],
+                },
+              );
+            }
+            return ResponseBody.fromString('{}', 404);
+          });
+
+        final noPhoneOrder = await CustomerOrdersApi(dioNoPhonePaid)
+            .createFoodOrder(
+              const FoodCheckoutRequest(
+                restaurantId: 12,
+                fulfillmentType: 'DELIVERY',
+                requestedVehicleType: VehicleType.car,
+                subtotalAmount: '25.00',
+                deliveryFee: '3.00',
+                totalAmount: '28.00',
+                isManual: true,
+                isPaid: true,
+                customerName: 'Max',
+                dropoffAddressData: OrderAddressData(
+                  label: 'Home',
+                  lat: '48.208200',
+                  lng: '16.373800',
+                  fullAddress: 'Stephansplatz 1, Wien',
+                ),
+                items: [CartItem(itemId: 5, quantity: 2)],
+              ),
+            );
+
+        expect(noPhonePaths, ['/api/addresses/', '/api/orders/']);
+        expect(noPhoneOrder.id, '803');
       },
     );
 
@@ -725,7 +778,7 @@ void main() {
         await tester.pump();
 
         // Now Milk is at max (4): Save works and preserves both customized lines.
-        await tester.tap(find.text('orders.incoming.saveItems'.tr));
+        await tester.tap(find.text('orders.requestCustomerApproval'.tr));
         await tester.pumpAndSettle();
 
         expect(submitted, isNotNull);

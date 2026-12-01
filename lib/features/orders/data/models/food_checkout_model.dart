@@ -451,6 +451,7 @@ class FoodCheckoutRequest {
       if (customerPhoneNumber != null && customerPhoneNumber!.isNotEmpty)
         'customer_phone_number': customerPhoneNumber,
       if (notes != null && notes!.isNotEmpty) 'delivery_instructions': notes,
+      if (isPaid) 'is_paid': true,
       'tip': isPickup ? '0.00' : (tip ?? '0.00'),
       if (couponCode != null && couponCode!.isNotEmpty)
         'coupon_code': couponCode,

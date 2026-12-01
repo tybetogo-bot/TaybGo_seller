@@ -198,7 +198,9 @@ class _RestaurantCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12.r),
                     ),
                     child: Icon(
-                      Icons.restaurant,
+                      restaurant.isGeneralMarket
+                          ? Icons.local_grocery_store_rounded
+                          : Icons.storefront_rounded,
                       size: 28.w,
                       color: restaurant.status == RestaurantStatus.active
                           ? Theme.of(context).colorScheme.primary
@@ -217,7 +219,37 @@ class _RestaurantCard extends StatelessWidget {
                           ),
                         ),
                         SizedBox(height: 4.h),
-                        _StatusBadge(status: restaurant.status),
+                        Wrap(
+                          spacing: 6.w,
+                          runSpacing: 4.h,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _StatusBadge(status: restaurant.status),
+                            if (restaurant.isGeneralMarket)
+                              Container(
+                                key: ValueKey(
+                                  'restaurant-store-type-${restaurant.id}',
+                                ),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 8.w,
+                                  vertical: 4.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  borderRadius: BorderRadius.circular(6.r),
+                                ),
+                                child: Text(
+                                  'store.typeGeneralMarket'.tr,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -244,7 +276,7 @@ class _RestaurantCard extends StatelessWidget {
               ],
 
               // Address
-              if (restaurant.address != null) ...[
+              if (restaurant.fullAddress.trim().isNotEmpty) ...[
                 SizedBox(height: 8.h),
                 Row(
                   children: [

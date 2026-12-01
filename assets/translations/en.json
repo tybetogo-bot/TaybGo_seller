@@ -559,7 +559,17 @@
     "giftCardPartialPill": "Gift Card · Partial ({amount})",
     "pickupGiftCardFull": "Paid in full via Gift Card",
     "pickupGiftCardPlusCash": "Gift card {gift} · Collect {cash} cash",
-    "pickupGiftCardPlusCard": "Gift card {gift} · Rest paid online"
+    "pickupGiftCardPlusCard": "Gift card {gift} · Rest paid online",
+    "awaitingCustomerPayment": "Awaiting customer payment",
+    "previousTotal": "Previous total",
+    "priceDifference": "Difference",
+    "changeReason": "Reason",
+    "changeReasonHint": "Optional reason for customer approval (e.g., item out of stock)",
+    "requestCustomerApproval": "Request Approval",
+    "changeRequestSent": "Change request sent to customer for approval.",
+    "pickupNotesHint": "e.g., Counter pickup instructions or packing notes",
+    "deliveryNotesHint": "e.g., Ring bell twice or leave with reception",
+    "printReceipt": "Print Receipt"
   },
   "address": {
     "search": "Search address...",
@@ -698,7 +708,8 @@
     "dailyStockDigestLowOnly": "{low} items are running low (≤ {threshold})",
     "reviewStock": "Review Stock",
     "itemsCount": "{count} items",
-    "stockSyncFailed": "Couldn't save stock change. Reverted to previous quantity."
+    "stockSyncFailed": "Couldn't save stock change. Reverted to previous quantity.",
+    "tapPlusToAddFirstItem": "Tap + to add your first item"
   },
   "coupons": {
     "title": "Coupons",
@@ -1738,7 +1749,9 @@
     "documentUploadFailed": "Document upload failed",
     "errorUploadingDocument": "Error uploading document",
     "errorPickingPhoto": "Failed to pick photo",
-    "errorPickingFile": "Failed to pick file"
+    "errorPickingFile": "Failed to pick file",
+    "uploadInProgressWait": "Please wait for document upload to finish.",
+    "birthdate": "Birthdate"
   },
   "pendingReview": {
     "title": "Under Review",
@@ -1878,6 +1891,9 @@
     "deliveryOrders": "{count} delivery",
     "pickupOrders": "{count} pickup",
     "clearFilters": "Clear",
-    "shortDesc": "PDF & CSV statements"
+    "shortDesc": "Monthly PDF statements"
+  },
+  "home": {
+    "minOrderBadge": "Min €{amount}"
   }
 }

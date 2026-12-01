@@ -560,7 +560,17 @@
     "giftCardPartialPill": "Cadeauskaart · Deel ({amount})",
     "pickupGiftCardFull": "Ganz mat Cadeauskaart bezuelt",
     "pickupGiftCardPlusCash": "Cadeauskaart {gift} · {cash} boer",
-    "pickupGiftCardPlusCard": "Cadeauskaart {gift} · Rescht online"
+    "pickupGiftCardPlusCard": "Cadeauskaart {gift} · Rescht online",
+    "awaitingCustomerPayment": "Waart op Bezuelung vum Client",
+    "previousTotal": "Virescht Total",
+    "priceDifference": "Differenz",
+    "changeReason": "Grond",
+    "changeReasonHint": "Optionale Grond fir d’Zoustëmmung vum Client",
+    "requestCustomerApproval": "Zoustëmmung ufroen",
+    "changeRequestSent": "Ännerungsufro un de Client fir Zoustëmmung geschéckt.",
+    "pickupNotesHint": "z.B. Instruktiounen fir d’Ofhuele um Comptoir",
+    "deliveryNotesHint": "z.B. zweemol schellen oder bei der Receptioun loossen",
+    "printReceipt": "Quittung drécken"
   },
   "address": {
     "search": "Adress sichen...",
@@ -699,7 +709,8 @@
     "dailyStockDigestLowOnly": "{low} Artikele hunn niddrege Bestand (≤ {threshold})",
     "reviewStock": "Stock iwwerpréiwen",
     "itemsCount": "{count} Artikelen",
-    "stockSyncFailed": "Lagerännerung konnt net gespäichert ginn. Op virdrun Quantitéit zréckgesat."
+    "stockSyncFailed": "Lagerännerung konnt net gespäichert ginn. Op virdrun Quantitéit zréckgesat.",
+    "tapPlusToAddFirstItem": "Tipp op +, fir däin éischten Artikel derbäizesetzen"
   },
   "coupons": {
     "title": "Couponen",
@@ -1656,7 +1667,9 @@
     "documentUploadFailed": "Dokument-Upload feelgeschloen",
     "errorUploadingDocument": "Feeler beim Eropluede vum Dokument",
     "errorPickingPhoto": "Foto konnte net gewielt ginn",
-    "errorPickingFile": "Datei konnte net gewielt ginn"
+    "errorPickingFile": "Datei konnte net gewielt ginn",
+    "uploadInProgressWait": "Waart wgl., bis den Upload vum Dokument fäerdeg ass.",
+    "birthdate": "Gebuertsdatum"
   },
   "pendingReview": {
     "title": "A Kontroll",
@@ -1700,6 +1713,9 @@
     "deliveryOrders": "{count} Liwwerung",
     "pickupOrders": "{count} Ofhuelung",
     "clearFilters": "Läschen",
-    "shortDesc": "PDF- & CSV-Ofrechnungen"
+    "shortDesc": "Monatlech PDF-Ofrechnungen"
+  },
+  "home": {
+    "minOrderBadge": "Min. €{amount}"
   }
 }

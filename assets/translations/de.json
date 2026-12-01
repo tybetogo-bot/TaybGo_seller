@@ -561,7 +561,17 @@
     "giftCardPartialPill": "Gutschein · Teil ({amount})",
     "pickupGiftCardFull": "Vollständig per Gutschein bezahlt",
     "pickupGiftCardPlusCash": "Gutschein {gift} · {cash} bar kassieren",
-    "pickupGiftCardPlusCard": "Gutschein {gift} · Rest online bezahlt"
+    "pickupGiftCardPlusCard": "Gutschein {gift} · Rest online bezahlt",
+    "awaitingCustomerPayment": "Wartet auf Kundenzahlung",
+    "previousTotal": "Vorherige Summe",
+    "priceDifference": "Differenz",
+    "changeReason": "Grund",
+    "changeReasonHint": "Optionaler Grund für die Kundengenehmigung",
+    "requestCustomerApproval": "Genehmigung anfragen",
+    "changeRequestSent": "Änderungsanfrage zur Genehmigung an den Kunden gesendet.",
+    "pickupNotesHint": "z. B. Abholhinweise für den Tresen oder Verpackung",
+    "deliveryNotesHint": "z. B. zweimal klingeln oder an der Rezeption abgeben",
+    "printReceipt": "Beleg drucken"
   },
   "address": {
     "search": "Adresse suchen...",
@@ -700,7 +710,8 @@
     "dailyStockDigestLowOnly": "{low} Artikel haben wenig Bestand (≤ {threshold})",
     "reviewStock": "Bestand prüfen",
     "itemsCount": "{count} Artikel",
-    "stockSyncFailed": "Bestandsänderung konnte nicht gespeichert werden. Auf vorherige Menge zurückgesetzt."
+    "stockSyncFailed": "Bestandsänderung konnte nicht gespeichert werden. Auf vorherige Menge zurückgesetzt.",
+    "tapPlusToAddFirstItem": "Tippe auf +, um deinen ersten Artikel hinzuzufügen"
   },
   "coupons": {
     "title": "Gutscheine",
@@ -1657,7 +1668,9 @@
     "documentUploadFailed": "Dokument-Upload fehlgeschlagen",
     "errorUploadingDocument": "Fehler beim Hochladen des Dokuments",
     "errorPickingPhoto": "Foto konnte nicht ausgewählt werden",
-    "errorPickingFile": "Datei konnte nicht ausgewählt werden"
+    "errorPickingFile": "Datei konnte nicht ausgewählt werden",
+    "uploadInProgressWait": "Bitte warte, bis der Dokument-Upload abgeschlossen ist.",
+    "birthdate": "Geburtsdatum"
   },
   "pendingReview": {
     "title": "In Prüfung",
@@ -1701,6 +1714,9 @@
     "deliveryOrders": "{count} Lieferung",
     "pickupOrders": "{count} Abholung",
     "clearFilters": "Zurücksetzen",
-    "shortDesc": "PDF- & CSV-Abrechnungen"
+    "shortDesc": "Monatliche PDF-Abrechnungen"
+  },
+  "home": {
+    "minOrderBadge": "Min. €{amount}"
   }
 }

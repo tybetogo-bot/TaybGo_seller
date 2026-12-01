@@ -561,7 +561,17 @@
     "giftCardPartialPill": "Carte cadeau · Partiel ({amount})",
     "pickupGiftCardFull": "Payé en totalité par carte cadeau",
     "pickupGiftCardPlusCash": "Carte cadeau {gift} · Encaisser {cash}",
-    "pickupGiftCardPlusCard": "Carte cadeau {gift} · Solde payé en ligne"
+    "pickupGiftCardPlusCard": "Carte cadeau {gift} · Solde payé en ligne",
+    "awaitingCustomerPayment": "En attente du paiement du client",
+    "previousTotal": "Total précédent",
+    "priceDifference": "Différence",
+    "changeReason": "Motif",
+    "changeReasonHint": "Motif facultatif pour la validation du client",
+    "requestCustomerApproval": "Demander validation",
+    "changeRequestSent": "Demande de modification envoyée au client pour validation.",
+    "pickupNotesHint": "ex. : consignes de retrait au comptoir ou d’emballage",
+    "deliveryNotesHint": "ex. : sonner deux fois ou déposer à l’accueil",
+    "printReceipt": "Imprimer le reçu"
   },
   "address": {
     "search": "Rechercher...",
@@ -700,7 +710,8 @@
     "dailyStockDigestLowOnly": "{low} articles ont un stock faible (≤ {threshold})",
     "reviewStock": "Vérifier le stock",
     "itemsCount": "{count} articles",
-    "stockSyncFailed": "Impossible d'enregistrer le stock. Rétabli à la quantité précédente."
+    "stockSyncFailed": "Impossible d'enregistrer le stock. Rétabli à la quantité précédente.",
+    "tapPlusToAddFirstItem": "Appuyez sur + pour ajouter votre premier article"
   },
   "coupons": {
     "title": "Coupons",
@@ -1657,7 +1668,9 @@
     "documentUploadFailed": "Échec du téléversement du document",
     "errorUploadingDocument": "Erreur lors du téléversement du document",
     "errorPickingPhoto": "Impossible de choisir la photo",
-    "errorPickingFile": "Impossible de choisir le fichier"
+    "errorPickingFile": "Impossible de choisir le fichier",
+    "uploadInProgressWait": "Veuillez attendre la fin du téléversement du document.",
+    "birthdate": "Date de naissance"
   },
   "pendingReview": {
     "title": "En cours d'examen",
@@ -1701,6 +1714,9 @@
     "deliveryOrders": "{count} livraison",
     "pickupOrders": "{count} retrait",
     "clearFilters": "Effacer",
-    "shortDesc": "Relevés PDF & CSV"
+    "shortDesc": "Relevés PDF mensuels"
+  },
+  "home": {
+    "minOrderBadge": "Min. €{amount}"
   }
 }

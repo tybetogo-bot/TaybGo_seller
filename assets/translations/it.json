@@ -560,7 +560,17 @@
     "giftCardPartialPill": "Gift card · Parziale ({amount})",
     "pickupGiftCardFull": "Pagato interamente con gift card",
     "pickupGiftCardPlusCash": "Gift card {gift} · Riscuoti {cash}",
-    "pickupGiftCardPlusCard": "Gift card {gift} · Resto pagato online"
+    "pickupGiftCardPlusCard": "Gift card {gift} · Resto pagato online",
+    "awaitingCustomerPayment": "In attesa del pagamento del cliente",
+    "previousTotal": "Totale precedente",
+    "priceDifference": "Differenza",
+    "changeReason": "Motivo",
+    "changeReasonHint": "Motivo facoltativo per l’approvazione del cliente",
+    "requestCustomerApproval": "Richiedi approvazione",
+    "changeRequestSent": "Richiesta di modifica inviata al cliente per approvazione.",
+    "pickupNotesHint": "es. istruzioni per il ritiro al banco o imballaggio",
+    "deliveryNotesHint": "es. suonare due volte o lasciare alla reception",
+    "printReceipt": "Stampa ricevuta"
   },
   "address": {
     "search": "Cerca indirizzo...",
@@ -699,7 +709,8 @@
     "dailyStockDigestLowOnly": "{low} articoli con scorte basse (≤ {threshold})",
     "reviewStock": "Controlla scorte",
     "itemsCount": "{count} articoli",
-    "stockSyncFailed": "Impossibile salvare la modifica. Ripristinata la quantità precedente."
+    "stockSyncFailed": "Impossibile salvare la modifica. Ripristinata la quantità precedente.",
+    "tapPlusToAddFirstItem": "Tocca + per aggiungere il primo articolo"
   },
   "coupons": {
     "title": "Coupon",
@@ -1656,7 +1667,9 @@
     "documentUploadFailed": "Caricamento documento non riuscito",
     "errorUploadingDocument": "Errore durante il caricamento del documento",
     "errorPickingPhoto": "Impossibile scegliere la foto",
-    "errorPickingFile": "Impossibile scegliere il file"
+    "errorPickingFile": "Impossibile scegliere il file",
+    "uploadInProgressWait": "Attendi il completamento del caricamento del documento.",
+    "birthdate": "Data di nascita"
   },
   "pendingReview": {
     "title": "In revisione",
@@ -1700,6 +1713,9 @@
     "deliveryOrders": "{count} consegna",
     "pickupOrders": "{count} ritiro",
     "clearFilters": "Cancella",
-    "shortDesc": "Estratti PDF e CSV"
+    "shortDesc": "Estratti PDF mensili"
+  },
+  "home": {
+    "minOrderBadge": "Min. €{amount}"
   }
 }

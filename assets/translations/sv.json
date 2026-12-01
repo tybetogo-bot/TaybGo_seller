@@ -560,7 +560,17 @@
     "giftCardPartialPill": "Presentkort · Delvis ({amount})",
     "pickupGiftCardFull": "Helt betald med presentkort",
     "pickupGiftCardPlusCash": "Presentkort {gift} · Ta {cash} kontant",
-    "pickupGiftCardPlusCard": "Presentkort {gift} · Rest betald online"
+    "pickupGiftCardPlusCard": "Presentkort {gift} · Rest betald online",
+    "awaitingCustomerPayment": "Inväntar kundens betalning",
+    "previousTotal": "Tidigare summa",
+    "priceDifference": "Skillnad",
+    "changeReason": "Anledning",
+    "changeReasonHint": "Valfri anledning för kundgodkännande",
+    "requestCustomerApproval": "Begär godkännande",
+    "changeRequestSent": "Ändringsbegäran skickad till kunden för godkännande.",
+    "pickupNotesHint": "t.ex. hämtningsinstruktioner vid disken",
+    "deliveryNotesHint": "t.ex. ring på två gånger eller lämna i receptionen",
+    "printReceipt": "Skriv ut kvitto"
   },
   "address": {
     "search": "Sök adress...",
@@ -699,7 +709,8 @@
     "dailyStockDigestLowOnly": "{low} varor har lågt saldo (≤ {threshold})",
     "reviewStock": "Granska lager",
     "itemsCount": "{count} artiklar",
-    "stockSyncFailed": "Kunde inte spara lagersaldo. Återställt till föregående antal."
+    "stockSyncFailed": "Kunde inte spara lagersaldo. Återställt till föregående antal.",
+    "tapPlusToAddFirstItem": "Tryck på + för att lägga till din första vara"
   },
   "coupons": {
     "title": "Kuponger",
@@ -1656,7 +1667,9 @@
     "documentUploadFailed": "Dokumentuppladdning misslyckades",
     "errorUploadingDocument": "Fel vid uppladdning av dokument",
     "errorPickingPhoto": "Kunde inte välja foto",
-    "errorPickingFile": "Kunde inte välja fil"
+    "errorPickingFile": "Kunde inte välja fil",
+    "uploadInProgressWait": "Vänta tills dokumentuppladdningen är klar.",
+    "birthdate": "Födelsedatum"
   },
   "pendingReview": {
     "title": "Under granskning",
@@ -1700,6 +1713,9 @@
     "deliveryOrders": "{count} leverans",
     "pickupOrders": "{count} upphämtning",
     "clearFilters": "Rensa",
-    "shortDesc": "PDF- & CSV-utdrag"
+    "shortDesc": "Månatliga PDF-utdrag"
+  },
+  "home": {
+    "minOrderBadge": "Min. €{amount}"
   }
 }

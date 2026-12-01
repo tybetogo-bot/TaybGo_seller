@@ -16,15 +16,12 @@ import '../../../restaurant/application/restaurant_state.dart';
 import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../../tour/utils/tour_keys.dart';
 import '../../application/orders_notifier.dart';
-import '../../data/models/food_checkout_model.dart';
 import '../../data/models/order_model.dart';
 import '../widgets/driver_dispatch_selector.dart';
 import '../widgets/incoming_order_item_editor.dart';
 import '../widgets/incoming_order_timer.dart';
 import '../widgets/order_api_debug_inspector.dart';
-
-// TODO: Re-enable when print button is enabled
-// import '../../data/services/pdf_receipt_service.dart';
+import '../../data/services/pdf_receipt_service.dart';
 
 /// Order details screen
 class OrderDetailsScreen extends ConsumerStatefulWidget {
@@ -238,21 +235,31 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
         }
       }
       if (!mounted) return;
-      final List<CartItem>? edited = await showIncomingOrderItemEditor(
+      final editResult = await showIncomingOrderItemEditorWithReason(
         context,
         order: order,
         menuItems: menuItems,
       );
-      if (!mounted || edited == null) {
+      if (!mounted || editResult == null) {
         setState(() => _isProcessing = false);
         return;
       }
+      final usesChangeRequest =
+          order.allowsAction('CHANGE_REQUEST') || !order.isManual;
       final ok = await ref
           .read(ordersProvider.notifier)
-          .editPendingOrderItems(order.id, edited);
+          .editPendingOrderItems(
+            order.id,
+            editResult.items,
+            reason: editResult.reason,
+          );
       if (!mounted) return;
       if (ok) {
-        _showSuccessSnackBar('orders.incoming.itemsUpdated'.tr);
+        _showSuccessSnackBar(
+          usesChangeRequest
+              ? 'orders.changeRequestSent'.tr
+              : 'orders.incoming.itemsUpdated'.tr,
+        );
       } else {
         _showErrorSnackBar(
           ref.read(ordersProvider).error ?? 'orders.incoming.editItemsFailed'.tr,
@@ -759,6 +766,22 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
             onPressed: _isProcessing ? null : _refreshOrder,
             icon: const Icon(Icons.refresh_rounded),
           ),
+          IconButton(
+            key: const ValueKey('order-print-receipt-button'),
+            tooltip: 'orders.printReceipt'.tr,
+            onPressed: _isProcessing
+                ? null
+                : () {
+                    PdfReceiptService.showReceiptOptions(
+                      context,
+                      order,
+                      restaurantName: order.restaurant?.name,
+                      restaurantAddress: order.restaurant?.address,
+                      restaurantPhone: order.restaurant?.phone,
+                    );
+                  },
+            icon: const Icon(Icons.print_outlined),
+          ),
           if (showOrderApiDebugTools)
             IconButton(
               tooltip: 'Show API debug data',
@@ -794,21 +817,6 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
                   : const Icon(Icons.data_object_rounded),
             ),
         ],
-        // TODO: Re-enable print button when PDF generation is fully tested
-        // actions: [
-        //   IconButton(
-        //     icon: const Icon(Icons.print_outlined),
-        //     onPressed: () {
-        //       PdfReceiptService.showReceiptOptions(
-        //         context,
-        //         order,
-        //         restaurantName: order.restaurant?.name,
-        //         restaurantAddress: order.restaurant?.address,
-        //         restaurantPhone: order.restaurant?.phone,
-        //       );
-        //     },
-        //   ),
-        // ],
       ),
       body: Center(
         child: ConstrainedBox(
@@ -892,6 +900,7 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
                     _PendingChangeRequestBanner(
                       summary: order.pendingChangeRequest,
                       isDark: isDark,
+                      onExpired: _refreshOrder,
                     ),
                     SizedBox(height: 20.h),
                   ],
@@ -3519,10 +3528,12 @@ class _PendingChangeRequestBanner extends StatefulWidget {
   const _PendingChangeRequestBanner({
     required this.summary,
     required this.isDark,
+    this.onExpired,
   });
 
   final OrderChangeRequestSummary? summary;
   final bool isDark;
+  final Future<void> Function()? onExpired;
 
   @override
   State<_PendingChangeRequestBanner> createState() =>
@@ -3532,6 +3543,7 @@ class _PendingChangeRequestBanner extends StatefulWidget {
 class _PendingChangeRequestBannerState
     extends State<_PendingChangeRequestBanner> {
   Timer? _countdownTimer;
+  bool _didTriggerExpiryRefresh = false;
 
   @override
   void initState() {
@@ -3542,7 +3554,9 @@ class _PendingChangeRequestBannerState
   @override
   void didUpdateWidget(covariant _PendingChangeRequestBanner oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.summary?.expiresAt != widget.summary?.expiresAt) {
+    if (oldWidget.summary?.id != widget.summary?.id ||
+        oldWidget.summary?.expiresAt != widget.summary?.expiresAt) {
+      _didTriggerExpiryRefresh = false;
       _syncTimer();
     }
   }
@@ -3559,6 +3573,10 @@ class _PendingChangeRequestBannerState
             !currentExpiry.toUtc().isAfter(DateTime.now().toUtc())) {
           _countdownTimer?.cancel();
           _countdownTimer = null;
+          if (!_didTriggerExpiryRefresh) {
+            _didTriggerExpiryRefresh = true;
+            widget.onExpired?.call();
+          }
         }
         setState(() {});
       });
@@ -3576,6 +3594,12 @@ class _PendingChangeRequestBannerState
     final summary = widget.summary;
     final isDark = widget.isDark;
     final expiresAt = summary?.expiresAt;
+    final isPaymentRequired =
+        summary?.normalizedStatus == 'PAYMENT_REQUIRED';
+    final previousTotal = summary?.previousTotal;
+    final proposedTotal = summary?.proposedTotal;
+    final deltaAmount = summary?.deltaAmount;
+    final reason = summary?.reason?.trim();
     String? remainingLabel;
     if (expiresAt != null) {
       final diff = expiresAt.toUtc().difference(DateTime.now().toUtc());
@@ -3587,7 +3611,16 @@ class _PendingChangeRequestBannerState
       }
     }
 
+    String? signedDeltaLabel;
+    if (deltaAmount != null) {
+      final sign = deltaAmount > 0.005
+          ? '+'
+          : (deltaAmount < -0.005 ? '-' : '');
+      signedDeltaLabel = '$sign€${deltaAmount.abs().toStringAsFixed(2)}';
+    }
+
     return AppCard(
+      key: const ValueKey('pending-change-request-banner'),
       backgroundColor: AppColors.warning.withValues(alpha: isDark ? 0.14 : 0.08),
       borderColor: AppColors.warning.withValues(alpha: 0.35),
       borderWidth: 1,
@@ -3615,7 +3648,9 @@ class _PendingChangeRequestBannerState
                   children: [
                     Expanded(
                       child: Text(
-                        'orders.awaitingCustomerApproval'.tr,
+                        isPaymentRequired
+                            ? 'orders.awaitingCustomerPayment'.tr
+                            : 'orders.awaitingCustomerApproval'.tr,
                         style: TextStyle(
                           fontSize: 14.sp,
                           fontWeight: FontWeight.w700,
@@ -3644,13 +3679,38 @@ class _PendingChangeRequestBannerState
                       ),
                   ],
                 ),
-                if (summary?.proposedTotal != null) ...[
+                if (previousTotal != null && proposedTotal != null) ...[
                   SizedBox(height: 5.h),
                   Text(
-                    '${'orders.proposedTotal'.tr}: €${summary!.proposedTotal!.toStringAsFixed(2)}',
+                    '€${previousTotal.toStringAsFixed(2)} -> €${proposedTotal.toStringAsFixed(2)}'
+                    '${signedDeltaLabel != null ? ' ($signedDeltaLabel)' : ''}',
                     style: TextStyle(
                       fontSize: 12.5.sp,
                       fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? DarkColors.textPrimary
+                          : LightColors.textPrimary,
+                    ),
+                  ),
+                ] else if (proposedTotal != null) ...[
+                  SizedBox(height: 5.h),
+                  Text(
+                    '${'orders.proposedTotal'.tr}: €${proposedTotal.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 12.5.sp,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? DarkColors.textPrimary
+                          : LightColors.textPrimary,
+                    ),
+                  ),
+                ],
+                if (reason != null && reason.isNotEmpty) ...[
+                  SizedBox(height: 4.h),
+                  Text(
+                    '${'orders.changeReason'.tr}: $reason',
+                    style: TextStyle(
+                      fontSize: 12.sp,
                       color: isDark
                           ? DarkColors.textPrimary
                           : LightColors.textPrimary,

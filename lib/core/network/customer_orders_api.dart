@@ -91,8 +91,7 @@ class CustomerOrdersApi {
     try {
       final useSellerCheckout =
           request.isPickup ||
-          (!request.isPaid &&
-              (request.customerPhoneNumber?.trim().isNotEmpty ?? false));
+          (request.customerPhoneNumber?.trim().isNotEmpty ?? false);
       if (useSellerCheckout) {
         final sellerPayload = request.toSellerCheckoutJson();
         _log(
