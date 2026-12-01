@@ -27,6 +27,10 @@ abstract class StorageKeys {
   static const String restaurantId = 'restaurant_id';
   static const String selectedCity = 'selected_city';
   static const String rescueStockPending = 'rescue_stock_pending';
+  static const String lowStockThresholdPrefix = 'gm_low_stock_threshold_';
+  static const String lowStockDigestDismissedPrefix =
+      'gm_low_stock_digest_dismissed_';
+  static const String catalogViewModePrefix = 'gm_catalog_view_mode_';
 }
 
 /// API endpoints

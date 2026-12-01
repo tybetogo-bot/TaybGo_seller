@@ -517,6 +517,7 @@ class CustomerOrdersNotifier extends Notifier<CustomerOrdersState> {
 
   void clearPreview() {
     _latestPreviewRequestId++;
+    if (!ref.mounted) return;
     state = state.copyWith(
       isPreviewLoading: false,
       clearPreviewQuote: true,

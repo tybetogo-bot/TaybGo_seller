@@ -7,11 +7,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/routes.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/i18n/i18n.dart';
-import '../../../../core/network/user_api.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../auth/application/auth_state.dart';
-import '../../../menu/application/menu_notifier.dart';
 import '../../../orders/application/orders_notifier.dart';
 import '../../../restaurant/application/restaurant_state.dart';
 import '../../../restaurant/data/models/restaurant_model.dart';
@@ -37,7 +35,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     ref.watch(translationsLoadedProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final sellerProfileAsync = ref.watch(sellerProfileProvider);
 
     // Get user profile and restaurant data
     final userProfileState = ref.watch(userProfileProvider);
@@ -147,13 +144,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ),
                       onEditProfileTap: () => context.push(Routes.editProfile),
                     ),
-                    SizedBox(height: 12.h),
-                    _RegistrationDocumentCard(
-                      isDark: isDark,
-                      sellerProfileAsync: sellerProfileAsync,
-                      onViewProfile: () => context.push(Routes.editProfile),
-                      onRetry: () => ref.invalidate(sellerProfileProvider),
-                    ),
                     SizedBox(height: 20.h),
 
                     // Quick stats row
@@ -186,41 +176,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ],
                     ),
-                    SizedBox(height: 12.h),
+                    SizedBox(height: 14.h),
 
-                    // Quick access row for Store Settings, Reports, and General Market Catalog
+                    // Quick access cards for Store Settings and Monthly Reports
                     Row(
                       children: [
-                        _QuickShortcutTile(
+                        _ProfileQuickActionCard(
+                          key: const ValueKey('profile-store-settings-card'),
                           icon: Icons.tune_rounded,
                           label: 'store.storeSettings'.tr,
+                          subtitle: 'store.storeSettingsShortDesc'.tr,
                           isDark: isDark,
                           onTap: () =>
                               context.push(Routes.restaurantSettings),
                         ),
-                        SizedBox(width: 8.w),
-                        _QuickShortcutTile(
+                        SizedBox(width: 10.w),
+                        _ProfileQuickActionCard(
+                          key: const ValueKey('profile-monthly-reports-card'),
                           icon: Icons.picture_as_pdf_outlined,
                           label: 'monthlyExports.title'.tr,
+                          subtitle: 'monthlyExports.shortDesc'.tr,
                           isDark: isDark,
                           onTap: () => context.push(Routes.monthlyExports),
                         ),
-                        if (effectiveRestaurant?.isGeneralMarket == true) ...[
-                          SizedBox(width: 8.w),
-                          Builder(
-                            builder: (context) {
-                              final outCount =
-                                  ref.watch(menuProvider).outOfStockCount;
-                              return _QuickShortcutTile(
-                                icon: Icons.inventory_2_outlined,
-                                label: 'navigation.catalog'.tr,
-                                badgeCount: outCount > 0 ? outCount : null,
-                                isDark: isDark,
-                                onTap: () => context.go(Routes.menu),
-                              );
-                            },
-                          ),
-                        ],
                       ],
                     ),
                     SizedBox(height: 20.h),
@@ -870,6 +848,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if ((restaurant.logoUrl ?? '').trim().isNotEmpty)
         'logo': restaurant.logoUrl,
       'delivery_enabled': deliveryEnabled,
+      'store_type': restaurant.storeType,
+      'min_order_amount': restaurant.minimumOrder.toStringAsFixed(2),
       'work_hours': {
         for (final entry in restaurant.workHours.entries)
           entry.key: entry.value
@@ -879,172 +859,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if (restaurant.addressData?.id != null)
         'address_id': restaurant.addressData!.id,
     };
-  }
-}
-
-class _RegistrationDocumentCard extends StatelessWidget {
-  const _RegistrationDocumentCard({
-    required this.isDark,
-    required this.sellerProfileAsync,
-    required this.onViewProfile,
-    required this.onRetry,
-  });
-
-  final bool isDark;
-  final AsyncValue<BasicProfile?> sellerProfileAsync;
-  final VoidCallback onViewProfile;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(
-        color: isDark ? DarkColors.surface : LightColors.surface,
-        borderRadius: BorderRadius.circular(10.r),
-        border: Border.all(
-          color: isDark ? DarkColors.border : LightColors.border,
-          width: 0.5,
-        ),
-      ),
-      child: sellerProfileAsync.when(
-        loading: () => Row(
-          children: [
-            const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            SizedBox(width: 10.w),
-            Text(
-              'common.loading'.tr,
-              style: TextStyle(
-                fontSize: 13.sp,
-                color: isDark
-                    ? DarkColors.textSecondary
-                    : LightColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-        error: (error, stackTrace) => Row(
-          children: [
-            Icon(Icons.error_outline, size: 18.w, color: AppColors.error),
-            SizedBox(width: 10.w),
-            Expanded(
-              child: Text(
-                'profile.registrationDocumentUnavailable'.tr,
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  color: isDark
-                      ? DarkColors.textSecondary
-                      : LightColors.textSecondary,
-                ),
-              ),
-            ),
-            TextButton(onPressed: onRetry, child: Text('common.retry'.tr)),
-          ],
-        ),
-        data: (profile) {
-          final documentUrl = profile?.restaurantRegistrationLicenseDocument;
-          final hasDocument = documentUrl != null && documentUrl.isNotEmpty;
-
-          if (!hasDocument) {
-            return InkWell(
-              onTap: onViewProfile,
-              borderRadius: BorderRadius.circular(10.r),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    size: 16.w,
-                    color: AppColors.warning,
-                  ),
-                  SizedBox(width: 8.w),
-                  Expanded(
-                    child: Text(
-                      'profile.registrationDocumentMissing'.tr,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        color: isDark
-                            ? DarkColors.textSecondary
-                            : LightColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: 8.w),
-                  Icon(
-                    Icons.chevron_right,
-                    size: 16.w,
-                    color: isDark
-                        ? DarkColors.textTertiary
-                        : LightColors.textTertiary,
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 38.w,
-                height: 38.w,
-                decoration: BoxDecoration(
-                  color: hasDocument
-                      ? AppColors.success.withValues(alpha: 0.12)
-                      : Theme.of(
-                          context,
-                        ).colorScheme.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-                child: Icon(
-                  Icons.verified_outlined,
-                  size: 20.w,
-                  color: AppColors.success,
-                ),
-              ),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'onboarding.documentTitle'.tr,
-                      style: TextStyle(
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w600,
-                        color: isDark
-                            ? DarkColors.textPrimary
-                            : LightColors.textPrimary,
-                      ),
-                    ),
-                    SizedBox(height: 4.h),
-                    Text(
-                      'profile.registrationDocumentAddedLocked'.tr,
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        color: isDark
-                            ? DarkColors.textSecondary
-                            : LightColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              TextButton.icon(
-                onPressed: onViewProfile,
-                icon: const Icon(Icons.visibility_outlined),
-                label: Text('common.open'.tr),
-              ),
-            ],
-          );
-        },
-      ),
-    );
   }
 }
 
@@ -1837,20 +1651,21 @@ class _SettingRow extends StatelessWidget {
   }
 }
 
-class _QuickShortcutTile extends StatelessWidget {
-  const _QuickShortcutTile({
+class _ProfileQuickActionCard extends StatelessWidget {
+  const _ProfileQuickActionCard({
+    super.key,
     required this.icon,
     required this.label,
+    required this.subtitle,
     required this.isDark,
     required this.onTap,
-    this.badgeCount,
   });
 
   final IconData icon;
   final String label;
+  final String subtitle;
   final bool isDark;
   final VoidCallback onTap;
-  final int? badgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -1860,58 +1675,70 @@ class _QuickShortcutTile extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12.r),
+          borderRadius: BorderRadius.circular(14.r),
           child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 10.h),
+            padding: EdgeInsets.all(14.w),
             decoration: BoxDecoration(
               color: isDark ? DarkColors.surface : LightColors.surface,
-              borderRadius: BorderRadius.circular(12.r),
+              borderRadius: BorderRadius.circular(14.r),
               border: Border.all(
                 color: isDark
-                    ? DarkColors.border.withValues(alpha: 0.7)
-                    : LightColors.border.withValues(alpha: 0.8),
-                width: 0.7,
+                    ? DarkColors.border.withValues(alpha: 0.75)
+                    : LightColors.border.withValues(alpha: 0.85),
+                width: 1.0,
               ),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 17.w, color: primaryColor),
-                SizedBox(width: 6.w),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5.sp,
-                      fontWeight: FontWeight.w600,
-                      color: isDark
-                          ? DarkColors.textPrimary
-                          : LightColors.textPrimary,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      width: 40.w,
+                      height: 40.w,
+                      decoration: BoxDecoration(
+                        color: primaryColor.withValues(
+                          alpha: isDark ? 0.16 : 0.10,
+                        ),
+                        borderRadius: BorderRadius.circular(11.r),
+                      ),
+                      child: Icon(icon, size: 22.w, color: primaryColor),
                     ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20.w,
+                      color: isDark
+                          ? DarkColors.textTertiary
+                          : LightColors.textTertiary,
+                    ),
+                  ],
+                ),
+                SizedBox(height: 12.h),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5.sp,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? DarkColors.textPrimary
+                        : LightColors.textPrimary,
                   ),
                 ),
-                if (badgeCount != null && badgeCount! > 0) ...[
-                  SizedBox(width: 4.w),
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 5.w,
-                      vertical: 1.5.h,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.error,
-                      borderRadius: BorderRadius.circular(999.r),
-                    ),
-                    child: Text(
-                      '$badgeCount',
-                      style: TextStyle(
-                        fontSize: 10.sp,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
+                SizedBox(height: 3.h),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5.sp,
+                    color: isDark
+                        ? DarkColors.textSecondary
+                        : LightColors.textSecondary,
                   ),
-                ],
+                ),
               ],
             ),
           ),

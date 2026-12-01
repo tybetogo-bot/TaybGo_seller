@@ -1231,6 +1231,22 @@ extension OrderModelExtension on OrderModel {
       (giftCardAmountApplied ?? 0) > 0 ||
       (cashAmountDue ?? 0) > 0 ||
       (cardAmountDue ?? 0) > 0;
+
+  bool get hasGiftCardPayment => (giftCardAmountApplied ?? 0) > 0.0001;
+
+  bool get isFullyPaidByGiftCard {
+    final applied = giftCardAmountApplied ?? 0;
+    if (applied <= 0.0001) return false;
+    if ((cashAmountDue ?? 0) > 0.0001 || (cardAmountDue ?? 0) > 0.0001) {
+      return false;
+    }
+    final baseline = total > 0 ? total : (sellerTotalAmount ?? 0);
+    if (baseline <= 0.0001) return isPaid;
+    return applied + 0.009 >= baseline;
+  }
+
+  bool get isPartiallyPaidByGiftCard =>
+      hasGiftCardPayment && !isFullyPaidByGiftCard;
   /// New requests are only enabled by a complete, explicit server capability.
   bool get canSetPreparationTime =>
       supportsPreparationTiming &&

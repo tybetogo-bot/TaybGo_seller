@@ -261,7 +261,7 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
 
                   // Category dropdown
                   DropdownButtonFormField<String>(
-                    value: _selectedCategoryId,
+                    initialValue: _selectedCategoryId,
                     decoration: _inputDecoration('menu.category'.tr, isDark),
                     items: categories
                         .map(
@@ -573,7 +573,7 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
           ),
           Switch.adaptive(
             value: _isAvailable,
-            activeColor: AppColors.success,
+            activeThumbColor: AppColors.success,
             onChanged: (value) {
               setState(() => _isAvailable = value);
               if (_initialDataLoaded) markAsChanged();

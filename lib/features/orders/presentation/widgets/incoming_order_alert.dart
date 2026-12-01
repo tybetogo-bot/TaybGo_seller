@@ -919,6 +919,24 @@ class _IncomingOrderAlertState extends State<IncomingOrderAlert>
               ),
             ],
           ),
+          if (order.hasGiftCardPayment) ...[
+            SizedBox(height: 8.h),
+            Wrap(
+              spacing: 6.w,
+              runSpacing: 6.h,
+              children: [
+                _SmallPill(
+                  icon: Icons.card_giftcard_rounded,
+                  label: order.isFullyPaidByGiftCard
+                      ? 'orders.giftCardFullBadge'.tr
+                      : 'orders.giftCardPartialBadge'.tr,
+                  color: order.isFullyPaidByGiftCard
+                      ? AppColors.success
+                      : AppColors.primary,
+                ),
+              ],
+            ),
+          ],
           SizedBox(height: 16.h),
           _buildItemSummary(order, textPrimary, textSecondary),
           SizedBox(height: 8.h),
@@ -989,6 +1007,54 @@ class _IncomingOrderAlertState extends State<IncomingOrderAlert>
               ],
             ),
           ),
+          if (order.hasGiftCardPayment) ...[
+            SizedBox(height: 6.h),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'orders.paidViaGiftCard'.tr,
+                  style: TextStyle(
+                    color: AppColors.success,
+                    fontSize: 11.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  '-€${order.giftCardAmountApplied!.toStringAsFixed(2)}',
+                  style: TextStyle(
+                    color: AppColors.success,
+                    fontSize: 12.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            if ((order.cashAmountDue ?? 0) > 0) ...[
+              SizedBox(height: 2.h),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'orders.cashDue'.tr,
+                    style: TextStyle(
+                      color: AppColors.warningDark,
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    '€${order.cashAmountDue!.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      color: AppColors.warningDark,
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ],
       ),
     );

@@ -192,10 +192,14 @@ class MenuItemDetailsScreen extends ConsumerWidget {
                       builder: (context) {
                         final primaryColor =
                             Theme.of(context).colorScheme.primary;
+                        final lowStockThreshold = ref.watch(
+                          menuProvider.select((s) => s.lowStockThreshold),
+                        );
                         final badge = resolveStockBadgeStyle(
                           item,
                           isDark: isDark,
                           primaryColor: primaryColor,
+                          lowStockThreshold: lowStockThreshold,
                         );
                         return Container(
                           padding: EdgeInsets.all(14.w),
@@ -280,10 +284,7 @@ class MenuItemDetailsScreen extends ConsumerWidget {
                                             HapticFeedback.selectionClick();
                                             ref
                                                 .read(menuProvider.notifier)
-                                                .adjustItemStock(
-                                                  item.id,
-                                                  item.stockQuantity! - 1,
-                                                );
+                                                .stepItemStock(item.id, -1);
                                           },
                                     icon: const Icon(Icons.remove_rounded),
                                   ),
@@ -322,27 +323,39 @@ class MenuItemDetailsScreen extends ConsumerWidget {
                                             mainAxisAlignment:
                                                 MainAxisAlignment.center,
                                             children: [
-                                              Text(
-                                                item.stockQuantity == null
-                                                    ? '—'
-                                                    : '${item.stockQuantity}',
-                                                style: TextStyle(
-                                                  fontSize: 20.sp,
-                                                  fontWeight: FontWeight.w700,
-                                                  color:
-                                                      item.stockQuantity == null
-                                                      ? (isDark
-                                                            ? DarkColors
-                                                                  .textSecondary
-                                                            : LightColors
-                                                                  .textSecondary)
-                                                      : (item.isOutOfStock
-                                                            ? AppColors.error
-                                                            : (isDark
-                                                                  ? DarkColors
-                                                                        .textPrimary
-                                                                  : LightColors
-                                                                        .textPrimary)),
+                                              AnimatedSwitcher(
+                                                duration: const Duration(
+                                                  milliseconds: 110,
+                                                ),
+                                                child: Text(
+                                                  item.stockQuantity == null
+                                                      ? '—'
+                                                      : '${item.stockQuantity}',
+                                                  key: ValueKey(
+                                                    item.stockQuantity,
+                                                  ),
+                                                  style: TextStyle(
+                                                    fontSize: 20.sp,
+                                                    fontWeight: FontWeight.w700,
+                                                    fontFeatures: const [
+                                                      FontFeature.tabularFigures(),
+                                                    ],
+                                                    color:
+                                                        item.stockQuantity ==
+                                                            null
+                                                        ? (isDark
+                                                              ? DarkColors
+                                                                    .textSecondary
+                                                              : LightColors
+                                                                    .textSecondary)
+                                                        : (item.isOutOfStock
+                                                              ? AppColors.error
+                                                              : (isDark
+                                                                    ? DarkColors
+                                                                          .textPrimary
+                                                                    : LightColors
+                                                                          .textPrimary)),
+                                                  ),
                                                 ),
                                               ),
                                               SizedBox(width: 6.w),
@@ -365,10 +378,7 @@ class MenuItemDetailsScreen extends ConsumerWidget {
                                       HapticFeedback.selectionClick();
                                       ref
                                           .read(menuProvider.notifier)
-                                          .adjustItemStock(
-                                            item.id,
-                                            (item.stockQuantity ?? 0) + 1,
-                                          );
+                                          .stepItemStock(item.id, 1);
                                     },
                                     icon: const Icon(Icons.add_rounded),
                                   ),
@@ -382,12 +392,12 @@ class MenuItemDetailsScreen extends ConsumerWidget {
                                   for (final delta in const [5, 10, 25])
                                     ActionChip(
                                       label: Text('+$delta'),
-                                      onPressed: () => ref
-                                          .read(menuProvider.notifier)
-                                          .adjustItemStock(
-                                            item.id,
-                                            (item.stockQuantity ?? 0) + delta,
-                                          ),
+                                      onPressed: () {
+                                        HapticFeedback.selectionClick();
+                                        ref
+                                            .read(menuProvider.notifier)
+                                            .stepItemStock(item.id, delta);
+                                      },
                                     ),
                                   ActionChip(
                                     label: Text(

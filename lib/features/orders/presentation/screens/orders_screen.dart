@@ -36,15 +36,43 @@ enum OrdersScreenTab {
   }
 }
 
-enum CurrentOrdersFilter { newOnly, activeOnly, pickupOnly, withAttachments, all }
+enum CurrentOrdersFilter {
+  newOnly,
+  activeOnly,
+  pickupOnly,
+  withAttachments,
+  all;
+
+  static CurrentOrdersFilter? fromQueryParam(String? value) {
+    switch (value?.trim().toLowerCase()) {
+      case 'pickup':
+        return CurrentOrdersFilter.pickupOnly;
+      case 'attachments':
+        return CurrentOrdersFilter.withAttachments;
+      case 'new':
+        return CurrentOrdersFilter.newOnly;
+      case 'active':
+        return CurrentOrdersFilter.activeOnly;
+      case 'all':
+        return CurrentOrdersFilter.all;
+      default:
+        return null;
+    }
+  }
+}
 
 enum DoneOrdersFilter { all, rejected }
 
 /// Orders screen
 class OrdersScreen extends ConsumerStatefulWidget {
-  const OrdersScreen({super.key, this.initialTab = OrdersScreenTab.current});
+  const OrdersScreen({
+    super.key,
+    this.initialTab = OrdersScreenTab.current,
+    this.initialFilter,
+  });
 
   final OrdersScreenTab initialTab;
+  final CurrentOrdersFilter? initialFilter;
 
   @override
   ConsumerState<OrdersScreen> createState() => _OrdersScreenState();
@@ -70,6 +98,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
       vsync: this,
       initialIndex: widget.initialTab.index,
     );
+    _currentOrdersFilter = widget.initialFilter ?? CurrentOrdersFilter.all;
     WidgetsBinding.instance.addObserver(this);
 
     // Start polling when screen is initialized (skip during tour)
@@ -96,6 +125,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
     if (oldWidget.initialTab != widget.initialTab &&
         _tabController.index != widget.initialTab.index) {
       _tabController.animateTo(widget.initialTab.index);
+    }
+    if (widget.initialFilter != null &&
+        widget.initialFilter != oldWidget.initialFilter &&
+        _currentOrdersFilter != widget.initialFilter) {
+      setState(() => _currentOrdersFilter = widget.initialFilter!);
     }
   }
 
@@ -139,6 +173,13 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
   @override
   Widget build(BuildContext context) {
     ref.watch(translationsLoadedProvider);
+    ref.listen<String?>(selectedRestaurantIdProvider, (prev, next) {
+      if (prev != next &&
+          _currentOrdersFilter != CurrentOrdersFilter.all &&
+          mounted) {
+        setState(() => _currentOrdersFilter = CurrentOrdersFilter.all);
+      }
+    });
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).colorScheme.primary;
     final ordersState = ref.watch(ordersProvider);
@@ -172,8 +213,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
     final currentEmptyMessage = switch (_currentOrdersFilter) {
       CurrentOrdersFilter.newOnly => 'orders.noPendingOrders'.tr,
       CurrentOrdersFilter.activeOnly => 'orders.noActiveOrders'.tr,
-      CurrentOrdersFilter.pickupOnly ||
-      CurrentOrdersFilter.withAttachments ||
+      CurrentOrdersFilter.pickupOnly => 'orders.noPickupOrders'.tr,
+      CurrentOrdersFilter.withAttachments => 'orders.noAttachmentOrders'.tr,
       CurrentOrdersFilter.all => 'orders.noCurrentOrders'.tr,
     };
     final filteredDoneOrders = switch (_doneOrdersFilter) {
@@ -369,7 +410,10 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
                               setState(() => _currentOrdersFilter = filter);
                             },
                             showPickupFilter:
-                                isGeneralMarket || pickupOrders.isNotEmpty,
+                                isGeneralMarket ||
+                                pickupOrders.isNotEmpty ||
+                                _currentOrdersFilter ==
+                                    CurrentOrdersFilter.pickupOnly,
                             pickupCount: pickupOrders.length,
                             attachmentsCount: attachmentOrders.length,
                             isDark: isDark,
@@ -474,11 +518,13 @@ class _CurrentOrdersTab extends StatelessWidget {
                           onFilterSelected(CurrentOrdersFilter.pickupOnly),
                     ),
                   ],
-                  if (attachmentsCount > 0) ...[
+                  if (attachmentsCount > 0 ||
+                      selectedFilter == CurrentOrdersFilter.withAttachments) ...[
                     SizedBox(width: 8.w),
                     _FilterChip(
-                      label:
-                          '${'orders.filterAttachments'.tr} ($attachmentsCount)',
+                      label: attachmentsCount > 0
+                          ? '${'orders.filterAttachments'.tr} ($attachmentsCount)'
+                          : 'orders.filterAttachments'.tr,
                       isSelected:
                           selectedFilter == CurrentOrdersFilter.withAttachments,
                       isDark: isDark,

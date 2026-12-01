@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/i18n/i18n.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../menu/application/general_market_prefs.dart';
 import '../../../menu/presentation/widgets/image_picker_widget.dart';
 import '../../../restaurant/application/restaurant_state.dart';
 import '../../../restaurant/data/models/restaurant_model.dart';
@@ -26,7 +27,7 @@ class _RestaurantSettingsScreenState
   final _phoneController = TextEditingController();
   final _minOrderController = TextEditingController(text: '0.00');
   final Map<String, List<_WorkHourDraft>> _workHourDrafts = {};
-  bool _isInitialized = false;
+  String? _initializedRestaurantId;
   bool _isSaving = false;
   String? _logoUrl;
   bool _deliveryEnabled = false;
@@ -60,9 +61,11 @@ class _RestaurantSettingsScreenState
     ref.watch(translationsLoadedProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final selectedRestaurant = ref.watch(selectedRestaurantProvider);
+    final gmPrefs = ref.watch(generalMarketPrefsProvider);
 
     // Initialize controllers with restaurant data
-    if (!_isInitialized && selectedRestaurant != null) {
+    if (selectedRestaurant != null &&
+        _initializedRestaurantId != selectedRestaurant.id) {
       _nameController.text = selectedRestaurant.name;
       _phoneController.text = selectedRestaurant.phone ?? '';
       _logoUrl = selectedRestaurant.logoUrl;
@@ -74,7 +77,7 @@ class _RestaurantSettingsScreenState
       _minOrderController.text = selectedRestaurant.minimumOrder
           .toStringAsFixed(2);
       _initializeWorkHours(selectedRestaurant);
-      _isInitialized = true;
+      _initializedRestaurantId = selectedRestaurant.id;
     }
 
     return Scaffold(
@@ -169,6 +172,13 @@ class _RestaurantSettingsScreenState
                 ),
                 SizedBox(height: 12.h),
                 _buildDeliveryEnabledField(isDark),
+                if (_storeType == 'GENERAL_MARKET') ...[
+                  SizedBox(height: 14.h),
+                  _buildLowStockThresholdCard(
+                    isDark,
+                    gmPrefs.lowStockThreshold,
+                  ),
+                ],
                 SizedBox(height: 24.h),
 
                 // Restaurant logo
@@ -629,6 +639,138 @@ class _RestaurantSettingsScreenState
             onChanged: (value) {
               setState(() => _deliveryEnabled = value);
             },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLowStockThresholdCard(bool isDark, int threshold) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    return Container(
+      key: const ValueKey('low-stock-threshold-card'),
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: isDark ? DarkColors.surface : LightColors.surface,
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(
+          color: isDark ? DarkColors.border : LightColors.border,
+          width: 0.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40.w,
+                height: 40.w,
+                decoration: BoxDecoration(
+                  color: AppColors.warning.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  size: 20.w,
+                  color: AppColors.warningDark,
+                ),
+              ),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'store.lowStockThreshold'.tr,
+                      style: TextStyle(
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? DarkColors.textPrimary
+                            : LightColors.textPrimary,
+                      ),
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      'store.lowStockThresholdHelper'.tr,
+                      style: TextStyle(
+                        fontSize: 11.5.sp,
+                        color: isDark
+                            ? DarkColors.textSecondary
+                            : LightColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 12.h),
+          Row(
+            children: [
+              IconButton.filledTonal(
+                onPressed:
+                    threshold <= GeneralMarketPrefs.minLowStockThreshold
+                    ? null
+                    : () => ref
+                          .read(generalMarketPrefsProvider.notifier)
+                          .setLowStockThreshold(threshold - 1),
+                icon: const Icon(Icons.remove_rounded),
+              ),
+              Expanded(
+                child: Center(
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 14.w,
+                      vertical: 8.h,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? DarkColors.background
+                          : LightColors.background,
+                      borderRadius: BorderRadius.circular(10.r),
+                      border: Border.all(
+                        color: isDark ? DarkColors.border : LightColors.border,
+                      ),
+                    ),
+                    child: Text(
+                      'store.lowStockUnits'.trParams({'count': '$threshold'}),
+                      style: TextStyle(
+                        fontSize: 13.5.sp,
+                        fontWeight: FontWeight.w700,
+                        color: primaryColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              IconButton.filledTonal(
+                onPressed:
+                    threshold >= GeneralMarketPrefs.maxLowStockThreshold
+                    ? null
+                    : () => ref
+                          .read(generalMarketPrefsProvider.notifier)
+                          .setLowStockThreshold(threshold + 1),
+                icon: const Icon(Icons.add_rounded),
+              ),
+            ],
+          ),
+          SizedBox(height: 10.h),
+          Wrap(
+            spacing: 8.w,
+            runSpacing: 6.h,
+            children: [
+              for (final preset in const [3, 5, 10, 15, 20])
+                ChoiceChip(
+                  label: Text('$preset'),
+                  selected: threshold == preset,
+                  showCheckmark: false,
+                  onSelected: (_) => ref
+                      .read(generalMarketPrefsProvider.notifier)
+                      .setLowStockThreshold(preset),
+                ),
+            ],
           ),
         ],
       ),

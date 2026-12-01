@@ -659,6 +659,14 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
   }
 
   String _getStatusLabel(OrderStatusEnum status) {
+    if (widget.order.isPickup) {
+      if (status == OrderStatusEnum.restaurantDelivered) {
+        return 'orders.pickupReadyTitle'.tr;
+      }
+      if (status == OrderStatusEnum.delivered) {
+        return 'orders.pickupCompletedTitle'.tr;
+      }
+    }
     switch (status) {
       case OrderStatusEnum.pending:
         return 'orders.status.pending'.tr;
@@ -782,6 +790,14 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
   }
 
   String _getStatusDescription(OrderStatusEnum status) {
+    if (widget.order.isPickup) {
+      if (status == OrderStatusEnum.restaurantDelivered) {
+        return 'orders.pickupReadyDesc'.tr;
+      }
+      if (status == OrderStatusEnum.delivered) {
+        return 'orders.pickupCompletedDesc'.tr;
+      }
+    }
     switch (status) {
       case OrderStatusEnum.pending:
         return 'orders.statusDesc.pending'.tr;
@@ -965,14 +981,23 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
                                               color: AppColors.warningDark,
                                               isDark: isDark,
                                             ),
-                                          if ((order.giftCardAmountApplied ??
-                                                  0) >
-                                              0)
+                                          if (order.hasGiftCardPayment)
                                             _OrderFeaturePill(
                                               icon: Icons.card_giftcard_rounded,
-                                              label:
-                                                  '${'orders.giftCardAppliedShort'.tr} -€${order.giftCardAmountApplied!.toStringAsFixed(2)}',
-                                              color: AppColors.primary,
+                                              label: order.isFullyPaidByGiftCard
+                                                  ? 'orders.giftCardFullPill'
+                                                        .trParams({
+                                                          'amount':
+                                                              '€${order.giftCardAmountApplied!.toStringAsFixed(2)}',
+                                                        })
+                                                  : 'orders.giftCardPartialPill'
+                                                        .trParams({
+                                                          'amount':
+                                                              '€${order.giftCardAmountApplied!.toStringAsFixed(2)}',
+                                                        }),
+                                              color: order.isFullyPaidByGiftCard
+                                                  ? AppColors.success
+                                                  : AppColors.primary,
                                               isDark: isDark,
                                             ),
                                         ],

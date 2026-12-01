@@ -285,6 +285,9 @@ class AppRouter {
                 initialTab: OrdersScreenTab.fromQueryParam(
                   state.uri.queryParameters['tab'],
                 ),
+                initialFilter: CurrentOrdersFilter.fromQueryParam(
+                  state.uri.queryParameters['filter'],
+                ),
               ),
             ),
             routes: [

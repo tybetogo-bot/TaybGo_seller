@@ -12,7 +12,6 @@ import '../../../../core/theme/theme.dart';
 import '../../../../features/tour/application/tour_notifier.dart';
 import '../../../../features/tour/presentation/widgets/tour_section_widget.dart';
 import '../../../../features/tour/utils/tour_keys.dart';
-import '../../../menu/application/menu_notifier.dart';
 import '../../../notifications/application/notifications_notifier.dart';
 import '../../../notifications/presentation/widgets/unread_notification_button.dart';
 import '../../../orders/application/orders_notifier.dart';
@@ -33,6 +32,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver {
   OrderStatusEnum? _newOrdersStatusFilter;
   Timer? _refreshCountdownTimer;
+  OrdersPollingNotifier? _ordersPollingNotifier;
 
   @override
   void initState() {
@@ -46,7 +46,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void _startHomeOrdersPolling() {
     if (!mounted) return;
 
-    ref.read(ordersPollingProvider.notifier).start();
+    _ordersPollingNotifier ??= ref.read(ordersPollingProvider.notifier);
+    _ordersPollingNotifier!.start();
     _refreshCountdownTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -55,7 +56,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void _stopHomeOrdersPolling() {
     _refreshCountdownTimer?.cancel();
     _refreshCountdownTimer = null;
-    ref.read(ordersPollingProvider.notifier).stop();
+    _ordersPollingNotifier?.stop();
   }
 
   @override
@@ -289,34 +290,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                   ),
 
-                  // General Market Inventory Health Card
-                  if (isGeneralMarket)
-                    SliverToBoxAdapter(
-                      child: Consumer(
-                        builder: (context, ref, _) {
-                          final menuState = ref.watch(menuProvider);
-                          if (menuState.items.isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-                          return Padding(
-                            padding: EdgeInsets.fromLTRB(20.w, 14.h, 20.w, 0),
-                            child: _InventoryHealthCard(
-                              menuState: menuState,
-                              isDark: isDark,
-                              primaryColor: primaryColor,
-                              onFilterTap: (filter) {
-                                ref
-                                    .read(menuProvider.notifier)
-                                    .setStockFilter(filter);
-                                context.go(Routes.menu);
-                              },
-                              onSeeAll: () => context.go(Routes.menu),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-
                   // Quick Actions
                   SliverToBoxAdapter(
                     child: Padding(
@@ -353,7 +326,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   '${'orders.filterPickup'.tr} ($activePickupCount)',
                               isDark: isDark,
                               accentColor: AppColors.info,
-                              onTap: () => context.go(Routes.orders),
+                              onTap: () => context.go(
+                                Routes.ordersPath(
+                                  tab: 'current',
+                                  filter: 'pickup',
+                                ),
+                              ),
                             ),
                           _CompactAction(
                             icon: Icons.picture_as_pdf_outlined,
@@ -924,198 +902,19 @@ class _HeaderStorePill extends StatelessWidget {
         children: [
           Icon(icon, size: 12.w, color: fg),
           SizedBox(width: 4.w),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11.sp,
-              fontWeight: highlight ? FontWeight.w600 : FontWeight.w500,
-              color: fg,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.sp,
+                fontWeight: highlight ? FontWeight.w600 : FontWeight.w500,
+                color: fg,
+              ),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _InventoryHealthCard extends StatelessWidget {
-  const _InventoryHealthCard({
-    required this.menuState,
-    required this.isDark,
-    required this.primaryColor,
-    required this.onFilterTap,
-    required this.onSeeAll,
-  });
-
-  final MenuState menuState;
-  final bool isDark;
-  final Color primaryColor;
-  final ValueChanged<MenuStockFilter> onFilterTap;
-  final VoidCallback onSeeAll;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(
-        color: isDark ? DarkColors.surface : LightColors.surface,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(
-          color: (isDark ? DarkColors.border : LightColors.border).withValues(
-            alpha: 0.75,
-          ),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.inventory_2_outlined, size: 17.w, color: primaryColor),
-              SizedBox(width: 6.w),
-              Expanded(
-                child: Text(
-                  'menu.inventoryHealth'.tr,
-                  style: TextStyle(
-                    fontSize: 13.5.sp,
-                    fontWeight: FontWeight.w700,
-                    color: isDark
-                        ? DarkColors.textPrimary
-                        : LightColors.textPrimary,
-                  ),
-                ),
-              ),
-              GestureDetector(
-                onTap: onSeeAll,
-                child: Text(
-                  'common.seeAll'.tr,
-                  style: TextStyle(
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w600,
-                    color: primaryColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 10.h),
-          Row(
-            children: [
-              _InventoryKpiCell(
-                value: '${menuState.outOfStockCount}',
-                label: 'menu.stockOutOfStockShort'.tr,
-                color: menuState.outOfStockCount > 0
-                    ? AppColors.error
-                    : (isDark
-                          ? DarkColors.textSecondary
-                          : LightColors.textSecondary),
-                highlighted: menuState.outOfStockCount > 0,
-                isDark: isDark,
-                onTap: () => onFilterTap(MenuStockFilter.outOfStock),
-              ),
-              SizedBox(width: 8.w),
-              _InventoryKpiCell(
-                value: '${menuState.lowStockCount}',
-                label: 'menu.stockLowStock'.tr,
-                color: menuState.lowStockCount > 0
-                    ? AppColors.warningDark
-                    : (isDark
-                          ? DarkColors.textSecondary
-                          : LightColors.textSecondary),
-                highlighted: menuState.lowStockCount > 0,
-                isDark: isDark,
-                onTap: () => onFilterTap(MenuStockFilter.lowStock),
-              ),
-              SizedBox(width: 8.w),
-              _InventoryKpiCell(
-                value: '${menuState.trackedCount}/${menuState.items.length}',
-                label: 'navigation.catalog'.tr,
-                color: primaryColor,
-                highlighted: true,
-                isDark: isDark,
-                onTap: () => onFilterTap(MenuStockFilter.all),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _InventoryKpiCell extends StatelessWidget {
-  const _InventoryKpiCell({
-    required this.value,
-    required this.label,
-    required this.color,
-    required this.highlighted,
-    required this.isDark,
-    required this.onTap,
-  });
-
-  final String value;
-  final String label;
-  final Color color;
-  final bool highlighted;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10.r),
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 9.h),
-            decoration: BoxDecoration(
-              color: highlighted
-                  ? color.withValues(alpha: isDark ? 0.14 : 0.08)
-                  : (isDark
-                        ? DarkColors.background
-                        : LightColors.backgroundSecondary),
-              borderRadius: BorderRadius.circular(10.r),
-              border: Border.all(
-                color: highlighted
-                    ? color.withValues(alpha: 0.28)
-                    : (isDark ? DarkColors.border : LightColors.border)
-                          .withValues(alpha: 0.5),
-                width: 0.7,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                    color: color,
-                  ),
-                ),
-                SizedBox(height: 2.h),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5.sp,
-                    color: isDark
-                        ? DarkColors.textSecondary
-                        : LightColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

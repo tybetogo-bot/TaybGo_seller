@@ -314,7 +314,7 @@ extension RestaurantModelExtension on RestaurantModel {
   /// Check if restaurant is active
   bool get isActive => status == RestaurantStatus.active;
 
-  /// Whether this seller outlet operates as a General Market / Supermarket.
+  /// Whether this seller outlet operates as a General Market.
   bool get isGeneralMarket => storeType.trim().toUpperCase() == 'GENERAL_MARKET';
 
   /// Get full address string (prefers addressData if available)

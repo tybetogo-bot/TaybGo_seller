@@ -14,6 +14,7 @@ import 'restaurant_api.dart';
 /// Customer Orders API service
 class CustomerOrdersApi {
   static const String _sellerFoodPreviewPath = '/api/seller/preview/food/';
+  static const String _sellerFoodCheckoutPath = '/api/seller/checkout/food/';
   static const String _customerFoodPreviewPath = '/api/customer/preview/food/';
 
   final Dio _dio;
@@ -80,11 +81,22 @@ class CustomerOrdersApi {
     }
   }
 
-  /// Create a food order
-  /// Creates the drop-off address if needed, then creates the order
-  /// POST /api/orders/
+  /// Create a food order.
+  /// Pickup orders use `POST /api/seller/checkout/food/` without a drop-off
+  /// address; delivery orders create the drop-off address first then `POST /api/orders/`.
   Future<OrderModel> createFoodOrder(FoodCheckoutRequest request) async {
     try {
+      if (request.isPickup) {
+        final sellerPayload = request.toSellerCheckoutJson();
+        _log('Creating pickup order via $_sellerFoodCheckoutPath: $sellerPayload');
+        final response = await _dio.post(
+          _sellerFoodCheckoutPath,
+          data: sellerPayload,
+        );
+        _log('Create pickup order response status: ${response.statusCode}');
+        return OrderModel.fromJson(response.data as Map<String, dynamic>);
+      }
+
       int? dropoffId = request.dropoffAddressId;
 
       if (dropoffId == null && request.dropoffAddressData != null) {

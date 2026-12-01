@@ -35,8 +35,26 @@ class MenuRemoteDataSource implements MenuDataSource {
 
   @override
   Future<List<CategoryModel>> getCategories(String restaurantId) async {
-    final response = await _api.getCategories(restaurantId: restaurantId);
-    return response.results;
+    final categories = <CategoryModel>[];
+    final seenIds = <String>{};
+    var page = 1;
+    while (page <= 50) {
+      final response = await _api.getCategories(
+        restaurantId: restaurantId,
+        page: page,
+      );
+      for (final category in response.results) {
+        if (seenIds.add(category.id)) {
+          categories.add(category);
+        }
+      }
+      final hasNext = response.next != null && response.next!.trim().isNotEmpty;
+      if (!hasNext || response.results.isEmpty) {
+        break;
+      }
+      page++;
+    }
+    return categories;
   }
 
   @override
@@ -70,8 +88,26 @@ class MenuRemoteDataSource implements MenuDataSource {
 
   @override
   Future<List<MenuItemModel>> getMenuItems(String restaurantId) async {
-    final response = await _api.getItems(restaurantId: restaurantId);
-    return response.results;
+    final items = <MenuItemModel>[];
+    final seenIds = <String>{};
+    var page = 1;
+    while (page <= 50) {
+      final response = await _api.getItems(
+        restaurantId: restaurantId,
+        page: page,
+      );
+      for (final item in response.results) {
+        if (seenIds.add(item.id)) {
+          items.add(item);
+        }
+      }
+      final hasNext = response.next != null && response.next!.trim().isNotEmpty;
+      if (!hasNext || response.results.isEmpty) {
+        break;
+      }
+      page++;
+    }
+    return items;
   }
 
   @override

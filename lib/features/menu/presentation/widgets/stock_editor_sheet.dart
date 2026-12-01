@@ -30,6 +30,7 @@ StockBadgeStyle resolveStockBadgeStyle(
   MenuItemModel item, {
   required bool isDark,
   required Color primaryColor,
+  int lowStockThreshold = MenuState.defaultLowStockThreshold,
 }) {
   final qty = item.stockQuantity;
   if (qty == null) {
@@ -54,7 +55,7 @@ StockBadgeStyle resolveStockBadgeStyle(
       borderColor: AppColors.error.withValues(alpha: 0.35),
     );
   }
-  if (qty <= MenuState.lowStockThreshold) {
+  if (qty <= lowStockThreshold) {
     return StockBadgeStyle(
       icon: Icons.warning_amber_rounded,
       label: 'menu.stockLeft'.trParams({'count': '$qty'}),
@@ -170,10 +171,14 @@ class _StockEditorSheetState extends ConsumerState<_StockEditorSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).colorScheme.primary;
+    final lowStockThreshold = ref.watch(
+      menuProvider.select((s) => s.lowStockThreshold),
+    );
     final badge = resolveStockBadgeStyle(
       widget.item,
       isDark: isDark,
       primaryColor: primaryColor,
+      lowStockThreshold: lowStockThreshold,
     );
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 

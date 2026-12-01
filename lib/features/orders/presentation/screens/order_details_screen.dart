@@ -15,6 +15,7 @@ import '../../../../shared/widgets/widgets.dart';
 import '../../../menu/application/menu_notifier.dart';
 import '../../../menu/data/models/menu_item_model.dart';
 import '../../../restaurant/application/restaurant_state.dart';
+import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../../tour/utils/tour_keys.dart';
 import '../../application/orders_notifier.dart';
 import '../../data/models/food_checkout_model.dart';
@@ -678,7 +679,8 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
   @override
   Widget build(BuildContext context) {
     ref.watch(translationsLoadedProvider);
-    ref.watch(selectedRestaurantProvider);
+    final selectedRestaurant = ref.watch(selectedRestaurantProvider);
+    final isGeneralMarket = selectedRestaurant?.isGeneralMarket == true;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cachedOrder = ref.watch(orderByIdProvider(widget.orderId));
@@ -687,6 +689,19 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
     if (order == null) {
       return _buildOrderUnavailable(isDark: isDark);
     }
+
+    final notifier = ref.read(ordersProvider.notifier);
+    final primaryAction = notifier.getPrimaryAllowedAction(order);
+    final canAccept = notifier.canAcceptOrder(order);
+    final showsPickupHandoff =
+        order.isPickup &&
+        order.status != OrderStatusEnum.rejected &&
+        order.status != OrderStatusEnum.cancelled &&
+        order.status != OrderStatusEnum.expired;
+    final hasCustomerInfo =
+        order.customerName.trim().isNotEmpty ||
+        order.phoneNumber.trim().isNotEmpty;
+    final hasNotes = order.notes != null && order.notes!.trim().isNotEmpty;
 
     return AppScaffold(
       appBar: AppAppBar(
@@ -759,13 +774,65 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
                   // Status timeline
                   KeyedSubtree(
                     key: TourKeys.orderStatusTimelineKey,
-                    child: _OrderStatusTimeline(order: order, isDark: isDark),
+                    child: _OrderStatusTimeline(
+                      order: order,
+                      isDark: isDark,
+                      isGeneralMarket: isGeneralMarket,
+                    ),
                   ),
+                  if (showsPickupHandoff) ...[
+                    SizedBox(height: 16.h),
+                    _PickupCounterHandoffCard(
+                      key: const ValueKey('pickup-handoff-strip'),
+                      order: order,
+                      isDark: isDark,
+                      primaryActionValue: primaryAction?.normalizedValue,
+                      canAccept: canAccept,
+                      isProcessing: _isProcessing,
+                      onPrimaryAction: () => _handleStatusAction(order),
+                    ),
+                  ],
                   SizedBox(height: 24.h),
 
-                  // Order info (type, manual indicator)
-                  _OrderInfoCard(order: order, isDark: isDark),
+                  // Order info (type, fulfillment, payment, manual indicator)
+                  _OrderInfoCard(
+                    key: const ValueKey('order-details-info-card'),
+                    order: order,
+                    isDark: isDark,
+                    isGeneralMarket: isGeneralMarket,
+                  ),
                   SizedBox(height: 20.h),
+
+                  if (!showsPickupHandoff && hasCustomerInfo) ...[
+                    _SectionTitle(
+                      title: 'orders.customerInfo'.tr,
+                      isDark: isDark,
+                    ),
+                    SizedBox(height: 12.h),
+                    _CustomerInfoCard(
+                      key: const ValueKey('order-customer-card'),
+                      order: order,
+                      isDark: isDark,
+                    ),
+                    SizedBox(height: 20.h),
+                  ],
+
+                  if (hasNotes) ...[
+                    _SectionTitle(
+                      title: order.isPickup
+                          ? 'orders.pickupNotes'.tr
+                          : 'orders.deliveryInstructions'.tr,
+                      isDark: isDark,
+                    ),
+                    SizedBox(height: 12.h),
+                    _OrderNotesCard(
+                      key: const ValueKey('order-notes-card'),
+                      notes: order.notes!.trim(),
+                      isPickup: order.isPickup,
+                      isDark: isDark,
+                    ),
+                    SizedBox(height: 20.h),
+                  ],
 
                   if (order.hasActiveChangeRequest) ...[
                     _PendingChangeRequestBanner(
@@ -817,8 +884,8 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
                   _AddressesCard(order: order, isDark: isDark),
                   SizedBox(height: 20.h),
 
-                  // Driver info (if assigned)
-                  if (order.driver != null) ...[
+                  // Driver info (if assigned on delivery orders)
+                  if (!order.isPickup && order.driver != null) ...[
                     _SectionTitle(
                       title: 'orders.driverInfo'.tr,
                       isDark: isDark,
@@ -830,8 +897,7 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
 
                   // Delivery options (vehicle type)
                   if (!order.isPickup &&
-                      (order.requestedVehicleType != null ||
-                          order.requestedDeliveryType != null)) ...[
+                      order.requestedVehicleType != null) ...[
                     _SectionTitle(
                       title: 'orders.deliveryOptions'.tr,
                       isDark: isDark,
@@ -989,7 +1055,13 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
               : _getActionLabel(primaryAction, order),
           icon: isAcceptBlocked
               ? Icons.hourglass_top_rounded
-              : _getActionIcon(primaryAction),
+              : _getActionIcon(
+                  primaryAction,
+                  order,
+                  isGeneralMarket:
+                      ref.read(selectedRestaurantProvider)?.isGeneralMarket ==
+                          true,
+                ),
           variant: isDanger
               ? AppButtonVariant.danger
               : AppButtonVariant.primary,
@@ -1107,8 +1179,24 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen>
     }
   }
 
-  IconData _getActionIcon(OrderAllowedAction action) {
+  IconData _getActionIcon(
+    OrderAllowedAction action,
+    OrderModel order, {
+    bool isGeneralMarket = false,
+  }) {
     switch (action.normalizedValue) {
+      case 'ACCEPTED':
+        return (order.isPickup || isGeneralMarket)
+            ? Icons.shopping_bag_rounded
+            : Icons.restaurant_menu_rounded;
+      case 'RESTAURANT_DELIVERED':
+        return order.isPickup
+            ? Icons.storefront_rounded
+            : Icons.check_circle_rounded;
+      case 'COMPLETED':
+        return order.isPickup
+            ? Icons.how_to_reg_rounded
+            : Icons.check_circle_rounded;
       case 'REQUEST_DRIVER_NOW':
       case 'SCHEDULE_DRIVER':
       case 'RESCHEDULE_DRIVER':
@@ -1170,6 +1258,380 @@ class _ActionButtonStack extends StatelessWidget {
   }
 }
 
+class _PickupCounterHandoffCard extends StatelessWidget {
+  const _PickupCounterHandoffCard({
+    super.key,
+    required this.order,
+    required this.isDark,
+    required this.primaryActionValue,
+    required this.canAccept,
+    required this.isProcessing,
+    required this.onPrimaryAction,
+  });
+
+  final OrderModel order;
+  final bool isDark;
+  final String? primaryActionValue;
+  final bool canAccept;
+  final bool isProcessing;
+  final VoidCallback onPrimaryAction;
+
+  String _stageLabel() {
+    switch (order.status) {
+      case OrderStatusEnum.pending:
+        return 'orders.pickupStagePending'.tr;
+      case OrderStatusEnum.accepted:
+      case OrderStatusEnum.searchingForDriver:
+      case OrderStatusEnum.driverNotificationSent:
+        return 'orders.pickupStagePreparing'.tr;
+      case OrderStatusEnum.restaurantDelivered:
+        return 'orders.pickupStageReady'.tr;
+      case OrderStatusEnum.delivered:
+      case OrderStatusEnum.onTheWay:
+        return 'orders.pickupStageCompleted'.tr;
+      case OrderStatusEnum.expired:
+      case OrderStatusEnum.rejected:
+      case OrderStatusEnum.cancelled:
+        return '';
+    }
+  }
+
+  String? _ctaLabel() {
+    switch (primaryActionValue) {
+      case 'ACCEPTED':
+        return canAccept ? 'orders.pickupAcceptCta'.tr : null;
+      case 'RESTAURANT_DELIVERED':
+        return 'orders.pickupMarkReadyCta'.tr;
+      case 'COMPLETED':
+        return 'orders.pickupHandedOverCta'.tr;
+      default:
+        return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final totalUnits = order.items.fold<int>(0, (s, item) => s + item.quantity);
+    final cashDue = order.cashAmountDue ?? (order.isPaid ? 0.0 : order.total);
+    final cardDue = order.cardAmountDue ?? 0.0;
+    final hasUnpaidCard = !order.isPaid && cardDue > 0.0001;
+    final isCashFree = !hasUnpaidCard && (order.isPaid || cashDue <= 0.0001);
+    final ctaLabel = _ctaLabel();
+    final phone = order.phoneNumber.trim();
+    final fullPhone = '${order.countryCode}$phone'.replaceAll(' ', '');
+
+    return AppCard(
+      backgroundColor: AppColors.info.withValues(alpha: isDark ? 0.14 : 0.07),
+      borderColor: AppColors.info.withValues(alpha: 0.35),
+      borderWidth: 1,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: EdgeInsets.all(7.w),
+                decoration: BoxDecoration(
+                  color: AppColors.info.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(9.r),
+                ),
+                child: Icon(
+                  Icons.storefront_rounded,
+                  color: AppColors.info,
+                  size: 18.w,
+                ),
+              ),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: Text(
+                  'orders.pickupCounterHandoff'.tr,
+                  style: TextStyle(
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.info,
+                  ),
+                ),
+              ),
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+                decoration: BoxDecoration(
+                  color: AppColors.info.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8.r),
+                ),
+                child: Text(
+                  _stageLabel(),
+                  style: TextStyle(
+                    fontSize: 11.sp,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.info,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 12.h),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+            decoration: BoxDecoration(
+              color: isDark ? DarkColors.surface : Colors.white,
+              borderRadius: BorderRadius.circular(10.r),
+              border: Border.all(
+                color: AppColors.info.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'orders.pickupCodeLabel'.tr,
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          color: isDark
+                              ? DarkColors.textSecondary
+                              : LightColors.textSecondary,
+                        ),
+                      ),
+                      SizedBox(height: 2.h),
+                      Text(
+                        '#${order.id}',
+                        style: TextStyle(
+                          fontSize: 22.sp,
+                          fontWeight: FontWeight.w800,
+                          color: isDark
+                              ? DarkColors.textPrimary
+                              : LightColors.textPrimary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'orders.pickupCodeLabel'.tr,
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: '#${order.id}'));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('orders.pickupCodeCopied'.tr),
+                        backgroundColor: AppColors.info,
+                        behavior: SnackBarBehavior.floating,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                  icon: Icon(
+                    Icons.copy_rounded,
+                    size: 19.w,
+                    color: AppColors.info,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: 10.h),
+          Row(
+            children: [
+              Icon(
+                Icons.person_outline_rounded,
+                size: 16.w,
+                color: isDark
+                    ? DarkColors.textSecondary
+                    : LightColors.textSecondary,
+              ),
+              SizedBox(width: 8.w),
+              Expanded(
+                child: Text(
+                  phone.isNotEmpty
+                      ? '${order.customerName} · ${order.formattedPhone}'
+                      : order.customerName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5.sp,
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? DarkColors.textPrimary
+                        : LightColors.textPrimary,
+                  ),
+                ),
+              ),
+              if (phone.isNotEmpty)
+                IconButton(
+                  onPressed: () {
+                    final uri = Uri(scheme: 'tel', path: fullPhone);
+                    launchUrl(uri);
+                  },
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 30,
+                    minHeight: 30,
+                  ),
+                  icon: Icon(
+                    Icons.call_outlined,
+                    size: 17.w,
+                    color: AppColors.info,
+                  ),
+                ),
+            ],
+          ),
+          SizedBox(height: 6.h),
+          Builder(
+            builder: (context) {
+              final IconData payIcon;
+              final Color payColor;
+              final String payLabel;
+
+              if (order.isFullyPaidByGiftCard) {
+                payIcon = Icons.card_giftcard_rounded;
+                payColor = AppColors.success;
+                payLabel =
+                    '$totalUnits ${'orders.items'.tr} · ${'orders.pickupGiftCardFull'.tr}';
+              } else if (order.isPartiallyPaidByGiftCard &&
+                  !isCashFree &&
+                  !hasUnpaidCard) {
+                payIcon = Icons.card_giftcard_rounded;
+                payColor = AppColors.warningDark;
+                payLabel =
+                    '$totalUnits ${'orders.items'.tr} · ${'orders.pickupGiftCardPlusCash'.trParams({
+                      'gift': '€${order.giftCardAmountApplied!.toStringAsFixed(2)}',
+                      'cash': '€${cashDue.toStringAsFixed(2)}',
+                    })}';
+              } else if (hasUnpaidCard) {
+                payIcon = Icons.credit_card_outlined;
+                payColor = AppColors.warningDark;
+                payLabel =
+                    '$totalUnits ${'orders.items'.tr} · ${'orders.cardDue'.tr}: €${cardDue.toStringAsFixed(2)}';
+              } else if (order.isPartiallyPaidByGiftCard && isCashFree) {
+                payIcon = Icons.card_giftcard_rounded;
+                payColor = AppColors.success;
+                payLabel =
+                    '$totalUnits ${'orders.items'.tr} · ${'orders.pickupGiftCardPlusCard'.trParams({
+                      'gift': '€${order.giftCardAmountApplied!.toStringAsFixed(2)}',
+                    })}';
+              } else if (isCashFree) {
+                payIcon = Icons.verified_outlined;
+                payColor = AppColors.success;
+                payLabel =
+                    '$totalUnits ${'orders.items'.tr} · ${'orders.pickupPaidOnline'.tr}';
+              } else {
+                payIcon = Icons.payments_outlined;
+                payColor = AppColors.warningDark;
+                payLabel =
+                    '$totalUnits ${'orders.items'.tr} · ${'orders.pickupCollectCash'.trParams({'amount': '€${cashDue.toStringAsFixed(2)}'})}';
+              }
+
+              return Row(
+                children: [
+                  Icon(payIcon, size: 16.w, color: payColor),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: Text(
+                      payLabel,
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w600,
+                        color: payColor,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          if (order.hasAttachments) ...[
+            SizedBox(height: 6.h),
+            Row(
+              children: [
+                Icon(
+                  Icons.attach_file_rounded,
+                  size: 16.w,
+                  color: AppColors.info,
+                ),
+                SizedBox(width: 8.w),
+                Expanded(
+                  child: Text(
+                    'orders.pickupAttachmentsChecklist'.trParams({
+                      'count': '${order.attachments.length}',
+                    }),
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? DarkColors.textPrimary
+                          : LightColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (order.hasActiveChangeRequest) ...[
+            SizedBox(height: 8.h),
+            Row(
+              children: [
+                Icon(
+                  Icons.hourglass_top_rounded,
+                  size: 15.w,
+                  color: AppColors.warningDark,
+                ),
+                SizedBox(width: 6.w),
+                Expanded(
+                  child: Text(
+                    'orders.changeRequestPendingShort'.tr,
+                    style: TextStyle(
+                      fontSize: 11.5.sp,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.warningDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (ctaLabel != null) ...[
+            SizedBox(height: 12.h),
+            FilledButton.icon(
+              key: const ValueKey('pickup-handoff-cta'),
+              onPressed: isProcessing ? null : onPrimaryAction,
+              style: FilledButton.styleFrom(
+                backgroundColor: primaryActionValue == 'COMPLETED'
+                    ? AppColors.success
+                    : AppColors.info,
+                padding: EdgeInsets.symmetric(vertical: 11.h),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+              ),
+              icon: isProcessing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Icon(
+                      primaryActionValue == 'COMPLETED'
+                          ? Icons.how_to_reg_rounded
+                          : (primaryActionValue == 'RESTAURANT_DELIVERED'
+                                ? Icons.storefront_rounded
+                                : Icons.check_circle_outline_rounded),
+                      size: 18,
+                    ),
+              label: Text(ctaLabel),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({required this.title, required this.isDark});
 
@@ -1191,15 +1653,20 @@ class _SectionTitle extends StatelessWidget {
 
 /// Animated status timeline showing order progress
 class _OrderStatusTimeline extends StatelessWidget {
-  const _OrderStatusTimeline({required this.order, required this.isDark});
+  const _OrderStatusTimeline({
+    required this.order,
+    required this.isDark,
+    this.isGeneralMarket = false,
+  });
 
   final OrderModel order;
   final bool isDark;
+  final bool isGeneralMarket;
 
   @override
   Widget build(BuildContext context) {
-    // Calculate progress (0.0 to 1.0) based on current status
-    final progress = _getProgress(order.status);
+    final isPickup = order.isPickup;
+    final progress = _getProgress(order.status, isPickup: isPickup);
     final isRestaurantDelivered =
         order.status == OrderStatusEnum.restaurantDelivered;
 
@@ -1267,7 +1734,11 @@ class _OrderStatusTimeline extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12.r),
                 ),
                 child: Icon(
-                  _getStatusIcon(order.status),
+                  _getStatusIcon(
+                    order.status,
+                    isPickup: isPickup,
+                    isGeneralMarket: isGeneralMarket,
+                  ),
                   color: _getStatusColor(order.status),
                   size: 24.w,
                 ),
@@ -1278,7 +1749,7 @@ class _OrderStatusTimeline extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _getStatusLabel(order.status),
+                      _getStatusLabel(order.status, isPickup: isPickup),
                       style: TextStyle(
                         fontSize: 18.sp,
                         fontWeight: FontWeight.bold,
@@ -1286,7 +1757,11 @@ class _OrderStatusTimeline extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      _getStatusDescription(order.status),
+                      _getStatusDescription(
+                        order.status,
+                        isPickup: isPickup,
+                        isGeneralMarket: isGeneralMarket,
+                      ),
                       style: TextStyle(
                         fontSize: 12.sp,
                         color: isDark
@@ -1332,12 +1807,39 @@ class _OrderStatusTimeline extends StatelessWidget {
               order.status != OrderStatusEnum.cancelled &&
               order.status != OrderStatusEnum.expired) ...[
             // Progress bar
-            _SimpleProgressBar(progress: progress, isDark: isDark),
+            _SimpleProgressBar(
+              progress: progress,
+              isDark: isDark,
+              isPickup: isPickup,
+            ),
             SizedBox(height: 8.h),
             // Milestone labels
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: isRestaurantDelivered
+              children: isPickup
+                  ? [
+                      _MilestoneLabel(
+                        label: 'orders.statusShort.pending'.tr,
+                        isActive: progress >= 0,
+                        isDark: isDark,
+                      ),
+                      _MilestoneLabel(
+                        label: 'orders.statusShort.accepted'.tr,
+                        isActive: progress >= 0.35,
+                        isDark: isDark,
+                      ),
+                      _MilestoneLabel(
+                        label: 'orders.statusShort.ready'.tr,
+                        isActive: progress >= 0.72,
+                        isDark: isDark,
+                      ),
+                      _MilestoneLabel(
+                        label: 'orders.pickupHandedOverShort'.tr,
+                        isActive: progress >= 1.0,
+                        isDark: isDark,
+                      ),
+                    ]
+                  : isRestaurantDelivered
                   ? [
                       _MilestoneLabel(
                         label: 'orders.statusShort.pending'.tr,
@@ -1422,8 +1924,26 @@ class _OrderStatusTimeline extends StatelessWidget {
   }
 
   /// Calculate progress value (0.0 to 1.0) for the progress bar
-  /// Maps 7 statuses to 4 milestones: New (0), Prep (0.5), Delivery (0.75), Done (1.0)
-  double _getProgress(OrderStatusEnum status) {
+  double _getProgress(OrderStatusEnum status, {bool isPickup = false}) {
+    if (isPickup) {
+      switch (status) {
+        case OrderStatusEnum.pending:
+          return 0.0;
+        case OrderStatusEnum.accepted:
+        case OrderStatusEnum.searchingForDriver:
+        case OrderStatusEnum.driverNotificationSent:
+          return 0.35;
+        case OrderStatusEnum.restaurantDelivered:
+          return 0.72;
+        case OrderStatusEnum.delivered:
+        case OrderStatusEnum.onTheWay:
+          return 1.0;
+        case OrderStatusEnum.expired:
+        case OrderStatusEnum.rejected:
+        case OrderStatusEnum.cancelled:
+          return 0.0;
+      }
+    }
     switch (status) {
       case OrderStatusEnum.pending:
         return 0.0;
@@ -1469,7 +1989,11 @@ class _OrderStatusTimeline extends StatelessWidget {
     }
   }
 
-  IconData _getStatusIcon(OrderStatusEnum status) {
+  IconData _getStatusIcon(
+    OrderStatusEnum status, {
+    bool isPickup = false,
+    bool isGeneralMarket = false,
+  }) {
     switch (status) {
       case OrderStatusEnum.pending:
         return Icons.fiber_new_rounded; // New order indicator
@@ -1478,12 +2002,17 @@ class _OrderStatusTimeline extends StatelessWidget {
       case OrderStatusEnum.driverNotificationSent:
         return Icons.notifications_active_rounded; // Driver notified
       case OrderStatusEnum.accepted:
-        return Icons.restaurant_menu_rounded; // Preparing food
+        return (isPickup || isGeneralMarket)
+            ? Icons.shopping_bag_rounded
+            : Icons.restaurant_menu_rounded;
       case OrderStatusEnum.onTheWay:
         return Icons.delivery_dining_rounded; // On delivery
       case OrderStatusEnum.delivered:
+        return Icons.check_circle_rounded;
       case OrderStatusEnum.restaurantDelivered:
-        return Icons.check_circle_rounded; // Delivered (final success)
+        return isPickup
+            ? Icons.storefront_rounded
+            : Icons.check_circle_rounded;
       case OrderStatusEnum.expired:
         return Icons.timer_off_rounded; // Expired before completion
       case OrderStatusEnum.rejected:
@@ -1493,7 +2022,15 @@ class _OrderStatusTimeline extends StatelessWidget {
     }
   }
 
-  String _getStatusLabel(OrderStatusEnum status) {
+  String _getStatusLabel(OrderStatusEnum status, {bool isPickup = false}) {
+    if (isPickup) {
+      if (status == OrderStatusEnum.restaurantDelivered) {
+        return 'orders.pickupReadyTitle'.tr;
+      }
+      if (status == OrderStatusEnum.delivered) {
+        return 'orders.pickupCompletedTitle'.tr;
+      }
+    }
     switch (status) {
       case OrderStatusEnum.pending:
         return 'orders.status.pending'.tr;
@@ -1518,14 +2055,31 @@ class _OrderStatusTimeline extends StatelessWidget {
     }
   }
 
-  String _getStatusDescription(OrderStatusEnum status) {
+  String _getStatusDescription(
+    OrderStatusEnum status, {
+    bool isPickup = false,
+    bool isGeneralMarket = false,
+  }) {
+    if (isPickup) {
+      if (status == OrderStatusEnum.accepted) {
+        return 'orders.pickupPreparingDesc'.tr;
+      }
+      if (status == OrderStatusEnum.restaurantDelivered) {
+        return 'orders.pickupReadyDesc'.tr;
+      }
+      if (status == OrderStatusEnum.delivered) {
+        return 'orders.pickupCompletedDesc'.tr;
+      }
+    }
     switch (status) {
       case OrderStatusEnum.pending:
         return 'orders.statusDesc.pending'.tr;
       case OrderStatusEnum.searchingForDriver:
         return 'orders.statusDesc.searchingForDriver'.tr;
       case OrderStatusEnum.accepted:
-        return 'orders.statusDesc.accepted'.tr;
+        return isGeneralMarket
+            ? 'orders.marketPreparingDesc'.tr
+            : 'orders.statusDesc.accepted'.tr;
       case OrderStatusEnum.driverNotificationSent:
         return 'orders.statusDesc.driverNotificationSent'.tr;
       case OrderStatusEnum.onTheWay:
@@ -1533,7 +2087,9 @@ class _OrderStatusTimeline extends StatelessWidget {
       case OrderStatusEnum.delivered:
         return 'orders.statusDesc.delivered'.tr;
       case OrderStatusEnum.restaurantDelivered:
-        return 'orders.statusDesc.restaurantDelivered'.tr;
+        return isGeneralMarket
+            ? 'orders.marketDeliveredDesc'.tr
+            : 'orders.statusDesc.restaurantDelivered'.tr;
       case OrderStatusEnum.expired:
         return 'coupons.expired'.tr;
       case OrderStatusEnum.rejected:
@@ -1545,10 +2101,15 @@ class _OrderStatusTimeline extends StatelessWidget {
 }
 
 class _SimpleProgressBar extends StatelessWidget {
-  const _SimpleProgressBar({required this.progress, required this.isDark});
+  const _SimpleProgressBar({
+    required this.progress,
+    required this.isDark,
+    this.isPickup = false,
+  });
 
   final double progress;
   final bool isDark;
+  final bool isPickup;
 
   @override
   Widget build(BuildContext context) {
@@ -1601,8 +2162,14 @@ class _SimpleProgressBar extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _MilestoneDot(isActive: progress >= 0, isDark: isDark),
-                  _MilestoneDot(isActive: progress >= 0.5, isDark: isDark),
-                  _MilestoneDot(isActive: progress >= 0.75, isDark: isDark),
+                  _MilestoneDot(
+                    isActive: progress >= (isPickup ? 0.35 : 0.5),
+                    isDark: isDark,
+                  ),
+                  _MilestoneDot(
+                    isActive: progress >= (isPickup ? 0.72 : 0.75),
+                    isDark: isDark,
+                  ),
                   _MilestoneDot(isActive: progress >= 1.0, isDark: isDark),
                 ],
               ),
@@ -1922,6 +2489,14 @@ class _PaymentSummaryCard extends ConsumerWidget {
     return AppCard(
       child: Column(
         children: [
+          if (order.hasGiftCardPayment) ...[
+            _GiftCardPaymentBanner(
+              key: const ValueKey('payment-gift-card-banner'),
+              order: order,
+              isDark: isDark,
+            ),
+            SizedBox(height: 12.h),
+          ],
           // Only show subtotal if available
           if (subtotal > 0) ...[
             _SummaryRow(
@@ -1992,23 +2567,194 @@ class _PaymentSummaryCard extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.check_circle,
+                    order.hasGiftCardPayment
+                        ? Icons.card_giftcard_rounded
+                        : Icons.check_circle,
                     color: AppColors.success,
                     size: 16.w,
                   ),
                   SizedBox(width: 6.w),
-                  Text(
-                    'orders.paidOnline'.tr,
-                    style: TextStyle(
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.success,
+                  Flexible(
+                    child: Text(
+                      order.isFullyPaidByGiftCard
+                          ? 'orders.paidFullGiftCard'.tr
+                          : order.isPartiallyPaidByGiftCard
+                          ? 'orders.paidGiftCardAndCard'.tr
+                          : order.isManual
+                          ? 'orders.paymentReceived'.tr
+                          : 'orders.paidOnline'.tr,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.sp,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.success,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
+          ] else ...[
+            SizedBox(height: 12.h),
+            Builder(
+              builder: (context) {
+                final hasUnpaidCard = (order.cardAmountDue ?? 0) > 0.0001;
+                final hasRemainingCash =
+                    order.isPartiallyPaidByGiftCard &&
+                    (order.cashAmountDue ?? 0) > 0.0001;
+                final footerColor = hasUnpaidCard
+                    ? AppColors.warningDark
+                    : (order.isPickup ? AppColors.info : AppColors.warningDark);
+                final footerBgColor = hasUnpaidCard
+                    ? AppColors.warning
+                    : (order.isPickup ? AppColors.info : AppColors.warning);
+                final footerIcon = hasUnpaidCard
+                    ? Icons.credit_card_outlined
+                    : (order.isPickup
+                          ? Icons.storefront_rounded
+                          : Icons.payments_outlined);
+                final footerText = hasUnpaidCard
+                    ? '${'orders.cardDue'.tr}: €${order.cardAmountDue!.toStringAsFixed(2)}'
+                    : hasRemainingCash
+                    ? (order.isPickup
+                          ? 'orders.payRemainingAtCounter'.trParams({
+                              'amount':
+                                  '€${order.cashAmountDue!.toStringAsFixed(2)}',
+                            })
+                          : 'orders.collectRemainingCash'.trParams({
+                              'amount':
+                                  '€${order.cashAmountDue!.toStringAsFixed(2)}',
+                            }))
+                    : (order.isPickup
+                          ? 'orders.payAtCounter'.tr
+                          : 'orders.cashOnDelivery'.tr);
+
+                return Container(
+                  padding: EdgeInsets.symmetric(
+                    vertical: 8.h,
+                    horizontal: 12.w,
+                  ),
+                  decoration: BoxDecoration(
+                    color: footerBgColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8.r),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(footerIcon, color: footerColor, size: 16.w),
+                      SizedBox(width: 6.w),
+                      Flexible(
+                        child: Text(
+                          footerText,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w600,
+                            color: footerColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _GiftCardPaymentBanner extends StatelessWidget {
+  const _GiftCardPaymentBanner({
+    super.key,
+    required this.order,
+    required this.isDark,
+  });
+
+  final OrderModel order;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final isFull = order.isFullyPaidByGiftCard;
+    final giftFormatted =
+        '€${(order.giftCardAmountApplied ?? 0).toStringAsFixed(2)}';
+    final cashDue = order.cashAmountDue ?? 0;
+    final cardDue = order.cardAmountDue ?? 0;
+    final Color accent = isFull ? AppColors.success : AppColors.primary;
+
+    final String title = isFull
+        ? 'orders.giftCardFullTitle'.tr
+        : 'orders.giftCardPartialTitle'.tr;
+    final String description;
+    if (isFull) {
+      description = 'orders.giftCardFullDesc'.trParams({
+        'amount': giftFormatted,
+      });
+    } else if (cashDue > 0.0001) {
+      description = 'orders.giftCardPartialCashDesc'.trParams({
+        'gift': giftFormatted,
+        'cash': '€${cashDue.toStringAsFixed(2)}',
+      });
+    } else if (cardDue > 0.0001) {
+      description = 'orders.giftCardPartialCardPendingDesc'.trParams({
+        'gift': giftFormatted,
+        'card': '€${cardDue.toStringAsFixed(2)}',
+      });
+    } else {
+      description = 'orders.giftCardPartialCardPaidDesc'.trParams({
+        'gift': giftFormatted,
+      });
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(11.w),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: isDark ? 0.16 : 0.09),
+        borderRadius: BorderRadius.circular(10.r),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: EdgeInsets.all(6.w),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(8.r),
+            ),
+            child: Icon(Icons.card_giftcard_rounded, color: accent, size: 18.w),
+          ),
+          SizedBox(width: 10.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: 11.5.sp,
+                    height: 1.35,
+                    color: isDark
+                        ? DarkColors.textSecondary
+                        : LightColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -2067,15 +2813,49 @@ class _SummaryRow extends StatelessWidget {
   }
 }
 
-/// Order info card showing type and manual indicator
+/// Order info card showing type, fulfillment mode, and manual indicator
 class _OrderInfoCard extends StatelessWidget {
-  const _OrderInfoCard({required this.order, required this.isDark});
+  const _OrderInfoCard({
+    super.key,
+    required this.order,
+    required this.isDark,
+    this.isGeneralMarket = false,
+  });
 
   final OrderModel order;
   final bool isDark;
+  final bool isGeneralMarket;
 
   @override
   Widget build(BuildContext context) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final isFood = order.orderType.trim().toUpperCase() == 'FOOD';
+    final IconData typeIcon;
+    final Color typeTint;
+    final String typeLabel;
+
+    if (!isFood) {
+      typeIcon = Icons.local_shipping;
+      typeTint = primaryColor;
+      typeLabel = 'orders.parcelOrder'.tr;
+    } else if (isGeneralMarket && order.isPickup) {
+      typeIcon = Icons.storefront_rounded;
+      typeTint = AppColors.info;
+      typeLabel = 'orders.marketPickupOrder'.tr;
+    } else if (isGeneralMarket) {
+      typeIcon = Icons.shopping_bag_outlined;
+      typeTint = primaryColor;
+      typeLabel = 'orders.marketDeliveryOrder'.tr;
+    } else if (order.isPickup) {
+      typeIcon = Icons.storefront_rounded;
+      typeTint = AppColors.info;
+      typeLabel = 'orders.foodPickupOrder'.tr;
+    } else {
+      typeIcon = Icons.delivery_dining_rounded;
+      typeTint = primaryColor;
+      typeLabel = 'orders.foodDeliveryOrder'.tr;
+    }
+
     return AppCard(
       child: Row(
         children: [
@@ -2086,18 +2866,10 @@ class _OrderInfoCard extends StatelessWidget {
                 Container(
                   padding: EdgeInsets.all(8.w),
                   decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.primary.withValues(alpha: 0.1),
+                    color: typeTint.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8.r),
                   ),
-                  child: Icon(
-                    order.orderType == 'FOOD'
-                        ? Icons.restaurant
-                        : Icons.local_shipping,
-                    color: Theme.of(context).colorScheme.primary,
-                    size: 20.w,
-                  ),
+                  child: Icon(typeIcon, color: typeTint, size: 20.w),
                 ),
                 SizedBox(width: 12.w),
                 Flexible(
@@ -2116,9 +2888,7 @@ class _OrderInfoCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        order.orderType == 'FOOD'
-                            ? 'orders.foodOrder'.tr
-                            : 'orders.parcelOrder'.tr,
+                        typeLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -2177,9 +2947,9 @@ class _OrderInfoCard extends StatelessWidget {
                   ],
                 ),
               ),
-              // In-store pickup indicator
-              if (order.isPickup) ...[
-                SizedBox(height: 6.h),
+              // Fulfillment badge (In-Store Pickup or Delivery)
+              SizedBox(height: 6.h),
+              if (order.isPickup)
                 Container(
                   padding: EdgeInsets.symmetric(
                     horizontal: 10.w,
@@ -2207,6 +2977,89 @@ class _OrderInfoCard extends StatelessWidget {
                           fontSize: 11.sp,
                           fontWeight: FontWeight.w700,
                           color: AppColors.info,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 10.w,
+                    vertical: 6.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: primaryColor.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(6.r),
+                    border: Border.all(
+                      color: primaryColor.withValues(alpha: 0.30),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.delivery_dining_rounded,
+                        color: primaryColor,
+                        size: 16.w,
+                      ),
+                      SizedBox(width: 4.w),
+                      Text(
+                        'orders.fulfillmentDelivery'.tr,
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w600,
+                          color: primaryColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              // Gift card badge (Full vs Partial)
+              if (order.hasGiftCardPayment) ...[
+                SizedBox(height: 6.h),
+                Container(
+                  key: const ValueKey('order-info-gift-card-badge'),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 10.w,
+                    vertical: 6.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color:
+                        (order.isFullyPaidByGiftCard
+                                ? AppColors.success
+                                : primaryColor)
+                            .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6.r),
+                    border: Border.all(
+                      color:
+                          (order.isFullyPaidByGiftCard
+                                  ? AppColors.success
+                                  : primaryColor)
+                              .withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.card_giftcard_rounded,
+                        color: order.isFullyPaidByGiftCard
+                            ? AppColors.success
+                            : primaryColor,
+                        size: 16.w,
+                      ),
+                      SizedBox(width: 4.w),
+                      Text(
+                        order.isFullyPaidByGiftCard
+                            ? 'orders.giftCardFullBadge'.tr
+                            : 'orders.giftCardPartialBadge'.tr,
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w700,
+                          color: order.isFullyPaidByGiftCard
+                              ? AppColors.success
+                              : primaryColor,
                         ),
                       ),
                     ],
@@ -2979,6 +3832,7 @@ class _DeliveryOptionsCard extends StatelessWidget {
     switch (type?.toUpperCase()) {
       case 'BIKE':
         return Icons.pedal_bike;
+      case 'MOTOR':
       case 'MOTORCYCLE':
         return Icons.two_wheeler;
       case 'CAR':
@@ -2994,6 +3848,7 @@ class _DeliveryOptionsCard extends StatelessWidget {
     switch (type?.toUpperCase()) {
       case 'BIKE':
         return 'orders.vehicleType.bike'.tr;
+      case 'MOTOR':
       case 'MOTORCYCLE':
         return 'orders.vehicleType.motorcycle'.tr;
       case 'CAR':
@@ -3124,6 +3979,140 @@ class _CouponCard extends StatelessWidget {
                 fontSize: 14.sp,
                 fontWeight: FontWeight.bold,
                 color: AppColors.success,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomerInfoCard extends StatelessWidget {
+  const _CustomerInfoCard({
+    super.key,
+    required this.order,
+    required this.isDark,
+  });
+
+  final OrderModel order;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final phone = order.phoneNumber.trim();
+    final fullPhone = '${order.countryCode}$phone'.replaceAll(' ', '');
+
+    return AppCard(
+      child: Row(
+        children: [
+          Container(
+            width: 42.w,
+            height: 42.w,
+            decoration: BoxDecoration(
+              color: primaryColor.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10.r),
+            ),
+            child: Icon(
+              Icons.person_outline_rounded,
+              color: primaryColor,
+              size: 20.w,
+            ),
+          ),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  order.customerName.trim().isNotEmpty
+                      ? order.customerName.trim()
+                      : 'orders.customerLabel'.tr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5.sp,
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? DarkColors.textPrimary
+                        : LightColors.textPrimary,
+                  ),
+                ),
+                if (phone.isNotEmpty) ...[
+                  SizedBox(height: 2.h),
+                  Text(
+                    order.formattedPhone,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5.sp,
+                      color: isDark
+                          ? DarkColors.textSecondary
+                          : LightColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (phone.isNotEmpty)
+            IconButton(
+              onPressed: () {
+                final uri = Uri(scheme: 'tel', path: fullPhone);
+                launchUrl(uri);
+              },
+              icon: Icon(Icons.call_outlined, color: primaryColor, size: 20.w),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrderNotesCard extends StatelessWidget {
+  const _OrderNotesCard({
+    super.key,
+    required this.notes,
+    required this.isPickup,
+    required this.isDark,
+  });
+
+  final String notes;
+  final bool isPickup;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = isPickup
+        ? AppColors.info
+        : Theme.of(context).colorScheme.primary;
+    return AppCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: EdgeInsets.all(8.w),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8.r),
+            ),
+            child: Icon(
+              isPickup ? Icons.sticky_note_2_outlined : Icons.notes_rounded,
+              color: accent,
+              size: 18.w,
+            ),
+          ),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Text(
+              notes,
+              style: TextStyle(
+                fontSize: 13.sp,
+                height: 1.4,
+                color: isDark
+                    ? DarkColors.textPrimary
+                    : LightColors.textPrimary,
               ),
             ),
           ),

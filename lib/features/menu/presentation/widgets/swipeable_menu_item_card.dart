@@ -21,10 +21,18 @@ class SwipeableMenuItemCard extends ConsumerStatefulWidget {
     super.key,
     required this.item,
     required this.onTap,
+    this.isSelectionMode = false,
+    this.isSelected = false,
+    this.onSelectionToggle,
+    this.onLongPress,
   });
 
   final MenuItemModel item;
   final VoidCallback onTap;
+  final bool isSelectionMode;
+  final bool isSelected;
+  final VoidCallback? onSelectionToggle;
+  final VoidCallback? onLongPress;
 
   @override
   ConsumerState<SwipeableMenuItemCard> createState() =>
@@ -385,19 +393,24 @@ class _SwipeableMenuItemCardState extends ConsumerState<SwipeableMenuItemCard>
     final item = widget.item;
     final isGeneralMarket =
         ref.watch(selectedRestaurantProvider)?.isGeneralMarket == true;
+    final lowStockThreshold = ref.watch(
+      menuProvider.select((s) => s.lowStockThreshold),
+    );
     final showStockControls = isGeneralMarket || item.stockQuantity != null;
     final stockBadge = showStockControls
         ? resolveStockBadgeStyle(
             item,
             isDark: isDark,
             primaryColor: primaryColor,
+            lowStockThreshold: lowStockThreshold,
           )
         : null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = constraints.maxWidth;
-        final swipeProgress = (_dragExtent / maxWidth).clamp(-1.0, 1.0);
+        final effectiveDrag = widget.isSelectionMode ? 0.0 : _dragExtent;
+        final swipeProgress = (effectiveDrag / maxWidth).clamp(-1.0, 1.0);
 
         return AnimatedBuilder(
           animation: _scaleController,
@@ -405,43 +418,53 @@ class _SwipeableMenuItemCardState extends ConsumerState<SwipeableMenuItemCard>
             return Transform.scale(scale: _scaleAnimation.value, child: child);
           },
           child: GestureDetector(
-            onTap: widget.onTap,
-            onHorizontalDragStart: _onHorizontalDragStart,
-            onHorizontalDragUpdate: (details) =>
-                _onHorizontalDragUpdate(details, maxWidth),
-            onHorizontalDragEnd: (details) =>
-                _onHorizontalDragEnd(details, maxWidth),
+            onTap: widget.isSelectionMode ? widget.onSelectionToggle : widget.onTap,
+            onLongPress:
+                widget.isSelectionMode ? widget.onSelectionToggle : widget.onLongPress,
+            onHorizontalDragStart:
+                widget.isSelectionMode ? null : _onHorizontalDragStart,
+            onHorizontalDragUpdate: widget.isSelectionMode
+                ? null
+                : (details) => _onHorizontalDragUpdate(details, maxWidth),
+            onHorizontalDragEnd: widget.isSelectionMode
+                ? null
+                : (details) => _onHorizontalDragEnd(details, maxWidth),
             child: Container(
               margin: EdgeInsets.only(bottom: 8.h),
               child: Stack(
                 children: [
                   // Background layers (revealed when swiping)
-                  Positioned.fill(
-                    child: _SwipeBackground(
-                      swipeProgress: swipeProgress,
-                      isDark: isDark,
-                      isAvailable: item.isAvailable,
-                      isProcessing: _isProcessing,
+                  if (!widget.isSelectionMode)
+                    Positioned.fill(
+                      child: _SwipeBackground(
+                        swipeProgress: swipeProgress,
+                        isDark: isDark,
+                        isAvailable: item.isAvailable,
+                        isProcessing: _isProcessing,
+                      ),
                     ),
-                  ),
 
                   // Main card (slides on swipe)
                   Transform.translate(
-                    offset: Offset(_dragExtent, 0),
+                    offset: Offset(effectiveDrag, 0),
                     child: Container(
                       padding: EdgeInsets.all(12.w),
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? DarkColors.surface
-                            : LightColors.surface,
+                        color: widget.isSelectionMode && widget.isSelected
+                            ? primaryColor.withValues(alpha: isDark ? 0.14 : 0.06)
+                            : (isDark ? DarkColors.surface : LightColors.surface),
                         borderRadius: BorderRadius.circular(12.r),
                         border: Border.all(
-                          color: item.isAvailable
+                          color: widget.isSelectionMode && widget.isSelected
+                              ? primaryColor
+                              : item.isAvailable
                               ? (isDark
                                     ? DarkColors.border
                                     : LightColors.border)
                               : AppColors.warning.withValues(alpha: 0.3),
-                          width: item.isAvailable ? 0.5 : 1,
+                          width: (widget.isSelectionMode && widget.isSelected)
+                              ? 1.5
+                              : (item.isAvailable ? 0.5 : 1),
                         ),
                       ),
                       child: Column(
@@ -449,6 +472,20 @@ class _SwipeableMenuItemCardState extends ConsumerState<SwipeableMenuItemCard>
                         children: [
                           Row(
                             children: [
+                              if (widget.isSelectionMode) ...[
+                                Icon(
+                                  widget.isSelected
+                                      ? Icons.check_circle_rounded
+                                      : Icons.radio_button_unchecked_rounded,
+                                  color: widget.isSelected
+                                      ? primaryColor
+                                      : (isDark
+                                            ? DarkColors.textTertiary
+                                            : LightColors.textTertiary),
+                                  size: 22.w,
+                                ),
+                                SizedBox(width: 10.w),
+                              ],
                               // Image
                               Container(
                                 width: 56.w,
@@ -686,107 +723,118 @@ class _SwipeableMenuItemCardState extends ConsumerState<SwipeableMenuItemCard>
                                     ),
                                   ),
                                 ),
-                                SizedBox(width: 8.w),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? DarkColors.background
-                                        : LightColors.background,
-                                    borderRadius: BorderRadius.circular(10.r),
-                                    border: Border.all(
-                                      color:
-                                          (isDark
-                                                  ? DarkColors.border
-                                                  : LightColors.border)
-                                              .withValues(alpha: 0.8),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        visualDensity: VisualDensity.compact,
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 30,
-                                          minHeight: 30,
-                                        ),
-                                        onPressed:
-                                            (item.stockQuantity == null ||
-                                                item.stockQuantity! <= 0)
-                                            ? null
-                                            : () {
-                                                HapticFeedback.selectionClick();
-                                                ref
-                                                    .read(menuProvider.notifier)
-                                                    .adjustItemStock(
-                                                      item.id,
-                                                      item.stockQuantity! - 1,
-                                                    );
-                                              },
-                                        icon: const Icon(
-                                          Icons.remove_rounded,
-                                          size: 16,
-                                        ),
+                                if (!widget.isSelectionMode) ...[
+                                  SizedBox(width: 8.w),
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? DarkColors.background
+                                          : LightColors.background,
+                                      borderRadius: BorderRadius.circular(10.r),
+                                      border: Border.all(
+                                        color:
+                                            (isDark
+                                                    ? DarkColors.border
+                                                    : LightColors.border)
+                                                .withValues(alpha: 0.8),
                                       ),
-                                      InkWell(
-                                        borderRadius: BorderRadius.circular(
-                                          6.r,
-                                        ),
-                                        onTap: () => showStockEditorSheet(
-                                          context,
-                                          ref,
-                                          item,
-                                        ),
-                                        child: Padding(
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: 8.w,
-                                            vertical: 4.h,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(
+                                            minWidth: 30,
+                                            minHeight: 30,
                                           ),
-                                          child: Text(
-                                            item.stockQuantity == null
-                                                ? '—'
-                                                : '${item.stockQuantity}',
-                                            style: TextStyle(
-                                              fontSize: 12.5.sp,
-                                              fontWeight: FontWeight.w700,
-                                              color: item.stockQuantity == null
-                                                  ? (isDark
-                                                        ? DarkColors
-                                                              .textSecondary
-                                                        : LightColors
-                                                              .textSecondary)
-                                                  : (item.isOutOfStock
-                                                        ? AppColors.error
-                                                        : primaryColor),
+                                          onPressed:
+                                              (item.stockQuantity == null ||
+                                                  item.stockQuantity! <= 0)
+                                              ? null
+                                              : () {
+                                                  HapticFeedback.selectionClick();
+                                                  ref
+                                                      .read(menuProvider.notifier)
+                                                      .stepItemStock(
+                                                        item.id,
+                                                        -1,
+                                                      );
+                                                },
+                                          icon: const Icon(
+                                            Icons.remove_rounded,
+                                            size: 16,
+                                          ),
+                                        ),
+                                        InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            6.r,
+                                          ),
+                                          onTap: () => showStockEditorSheet(
+                                            context,
+                                            ref,
+                                            item,
+                                          ),
+                                          child: Padding(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: 8.w,
+                                              vertical: 4.h,
+                                            ),
+                                            child: AnimatedSwitcher(
+                                              duration: const Duration(
+                                                milliseconds: 110,
+                                              ),
+                                              child: Text(
+                                                item.stockQuantity == null
+                                                    ? '—'
+                                                    : '${item.stockQuantity}',
+                                                key: ValueKey(
+                                                  item.stockQuantity,
+                                                ),
+                                                style: TextStyle(
+                                                  fontSize: 12.5.sp,
+                                                  fontWeight: FontWeight.w700,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                  color:
+                                                      item.stockQuantity == null
+                                                      ? (isDark
+                                                            ? DarkColors
+                                                                  .textSecondary
+                                                            : LightColors
+                                                                  .textSecondary)
+                                                      : (item.isOutOfStock
+                                                            ? AppColors.error
+                                                            : primaryColor),
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                      IconButton(
-                                        visualDensity: VisualDensity.compact,
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 30,
-                                          minHeight: 30,
+                                        IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(
+                                            minWidth: 30,
+                                            minHeight: 30,
+                                          ),
+                                          onPressed: () {
+                                            HapticFeedback.selectionClick();
+                                            ref
+                                                .read(menuProvider.notifier)
+                                                .stepItemStock(item.id, 1);
+                                          },
+                                          icon: const Icon(
+                                            Icons.add_rounded,
+                                            size: 16,
+                                          ),
                                         ),
-                                        onPressed: () {
-                                          HapticFeedback.selectionClick();
-                                          ref
-                                              .read(menuProvider.notifier)
-                                              .adjustItemStock(
-                                                item.id,
-                                                (item.stockQuantity ?? 0) + 1,
-                                              );
-                                        },
-                                        icon: const Icon(
-                                          Icons.add_rounded,
-                                          size: 16,
-                                        ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
+                                ],
                               ],
                             ),
                           ],

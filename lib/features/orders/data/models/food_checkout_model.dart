@@ -247,6 +247,7 @@ class CartItem {
 /// Live pricing preview request for seller food orders.
 class FoodPricePreviewRequest {
   final int restaurantId;
+  final String fulfillmentType;
   final OrderAddressData? pickupAddressData;
   final OrderAddressData? dropoffAddressData;
   final String tip;
@@ -257,6 +258,7 @@ class FoodPricePreviewRequest {
 
   const FoodPricePreviewRequest({
     required this.restaurantId,
+    this.fulfillmentType = 'DELIVERY',
     this.pickupAddressData,
     this.dropoffAddressData,
     this.tip = '0.00',
@@ -266,20 +268,24 @@ class FoodPricePreviewRequest {
     this.requestedDeliveryType,
   });
 
+  bool get isPickup => fulfillmentType.trim().toUpperCase() == 'PICKUP';
+
   Map<String, dynamic> toJson() {
+    final normalizedFulfillment = fulfillmentType.trim().toUpperCase();
     return {
       'restaurant_id': restaurantId,
+      'fulfillment_type': normalizedFulfillment,
       if (pickupAddressData != null)
         'pickup_address': pickupAddressData!.toPreviewJson(),
-      if (dropoffAddressData != null)
+      if (!isPickup && dropoffAddressData != null)
         'dropoff_address': dropoffAddressData!.toPreviewJson(),
-      'tip': tip,
+      'tip': isPickup ? '0.00' : tip,
       if (couponCode != null && couponCode!.isNotEmpty)
         'coupon_code': couponCode,
       'items': items.map((item) => item.toJson()).toList(),
-      if (requestedVehicleType != null)
+      if (!isPickup && requestedVehicleType != null)
         'requested_vehicle_type': requestedVehicleType!.value,
-      if (requestedDeliveryType != null)
+      if (!isPickup && requestedDeliveryType != null)
         'requested_delivery_type': requestedDeliveryType!.value,
     };
   }
@@ -331,6 +337,7 @@ class FoodPriceQuote {
 /// Food order request model - matches API POST /api/orders/
 class FoodCheckoutRequest {
   final OrderType orderType;
+  final String fulfillmentType;
   final String status;
   final int restaurantId;
   final String subtotalAmount;
@@ -360,6 +367,7 @@ class FoodCheckoutRequest {
 
   const FoodCheckoutRequest({
     this.orderType = OrderType.food,
+    this.fulfillmentType = 'DELIVERY',
     this.status = 'PENDING',
     required this.restaurantId,
     required this.subtotalAmount,
@@ -385,9 +393,12 @@ class FoodCheckoutRequest {
     this.customerPhoneNumber,
   });
 
+  bool get isPickup => fulfillmentType.trim().toUpperCase() == 'PICKUP';
+
   Map<String, dynamic> toJson({int? dropoffId}) {
     return {
       'order_type': orderType.value,
+      'fulfillment_type': fulfillmentType.trim().toUpperCase(),
       'status': status,
       'restaurant': restaurantId,
       if (customerName != null && customerName!.isNotEmpty)
@@ -398,25 +409,52 @@ class FoodCheckoutRequest {
       'subtotal_amount': subtotalAmount,
       if (discountAmount != null) 'discount_amount': discountAmount,
       'delivery_fee': deliveryFee,
-      if (tip != null) 'tip': tip,
+      if (!isPickup && tip != null) 'tip': tip,
       'total_amount': totalAmount,
-      if (requestedVehicleType != null)
+      if (!isPickup && requestedVehicleType != null)
         'requested_vehicle_type': requestedVehicleType!.value,
-      if (requestedDeliveryType != null)
+      if (!isPickup && requestedDeliveryType != null)
         'requested_delivery_type': requestedDeliveryType!.value,
       if (driverId != null) 'driver': driverId,
       'is_manual': isManual,
       'is_paid': isPaid,
-      if (dropoffId != null) 'dropoff_address': dropoffId,
-      if (dropoffId == null && dropoffAddressId != null)
+      if (!isPickup && dropoffId != null) 'dropoff_address': dropoffId,
+      if (!isPickup && dropoffId == null && dropoffAddressId != null)
         'dropoff_address': dropoffAddressId,
-      if (dropoffId == null &&
+      if (!isPickup &&
+          dropoffId == null &&
           dropoffAddressId == null &&
           dropoffAddressData != null)
         'dropoff_address_data': dropoffAddressData!.toJson(),
       if (items != null && items!.isNotEmpty)
         'items': items!.map((item) => item.toJson()).toList(),
       if (couponId != null) 'coupon': couponId,
+    };
+  }
+
+  /// Build JSON matching `POST /api/seller/checkout/food/` (used for Pickup
+  /// checkout and seller checkout flows).
+  Map<String, dynamic> toSellerCheckoutJson() {
+    final normalizedFulfillment = fulfillmentType.trim().toUpperCase();
+    return {
+      'restaurant_id': restaurantId,
+      'fulfillment_type': normalizedFulfillment,
+      'payment_type': 'CASH',
+      if (!isPickup && requestedVehicleType != null)
+        'requested_vehicle_type': requestedVehicleType!.value,
+      if (!isPickup && dropoffAddressId != null)
+        'dropoff_address_id': dropoffAddressId,
+      if (!isPickup && dropoffAddressId == null && dropoffAddressData != null)
+        'dropoff_address': dropoffAddressData!.toPreviewJson(),
+      if (customerName != null && customerName!.isNotEmpty)
+        'customer_name': customerName,
+      if (customerPhoneNumber != null && customerPhoneNumber!.isNotEmpty)
+        'customer_phone_number': customerPhoneNumber,
+      if (notes != null && notes!.isNotEmpty) 'delivery_instructions': notes,
+      'tip': isPickup ? '0.00' : (tip ?? '0.00'),
+      if (couponCode != null && couponCode!.isNotEmpty)
+        'coupon_code': couponCode,
+      'items': (items ?? const []).map((item) => item.toJson()).toList(),
     };
   }
 
@@ -523,22 +561,24 @@ extension OrderReorderRequestExtension on OrderModel {
 
     return FoodCheckoutRequest(
       restaurantId: parsedRestaurantId,
+      fulfillmentType: isPickup ? 'PICKUP' : 'DELIVERY',
       customerName: customerName.trim().isEmpty ? null : customerName.trim(),
       customerPhoneNumber: _buildCustomerPhoneNumber(this),
       subtotalAmount: effectiveSubtotal.toStringAsFixed(2),
       discountAmount: discountAmount > 0
           ? discountAmount.toStringAsFixed(2)
           : null,
-      deliveryFee: deliveryFee.toStringAsFixed(2),
-      tip: tips > 0 ? tips.toStringAsFixed(2) : null,
+      deliveryFee: isPickup ? '0.00' : deliveryFee.toStringAsFixed(2),
+      tip: !isPickup && tips > 0 ? tips.toStringAsFixed(2) : null,
       totalAmount: effectiveTotal.toStringAsFixed(2),
-      requestedVehicleType: requestedVehicle,
-      requestedDeliveryType: requestedDelivery,
+      requestedVehicleType: isPickup ? null : requestedVehicle,
+      requestedDeliveryType: isPickup ? null : requestedDelivery,
       isManual: true,
       isPaid: isPaid,
-      dropoffAddressData: _buildDropoffAddressData(this),
+      dropoffAddressData: isPickup ? null : _buildDropoffAddressData(this),
       items: cartItems,
       couponId: coupon?.id,
+      couponCode: coupon?.code,
       notes: notes,
     );
   }
@@ -547,6 +587,7 @@ extension OrderReorderRequestExtension on OrderModel {
 /// Order update request model for editing orders
 class OrderUpdateRequest {
   final String? orderType;
+  final String? fulfillmentType;
   final String? customerName;
   final String? customerPhoneNumber;
   final OrderAddressData? dropoffAddressData;
@@ -568,6 +609,7 @@ class OrderUpdateRequest {
 
   const OrderUpdateRequest({
     this.orderType,
+    this.fulfillmentType,
     this.customerName,
     this.customerPhoneNumber,
     this.dropoffAddressData,
@@ -591,6 +633,7 @@ class OrderUpdateRequest {
   Map<String, dynamic> toJson() {
     return {
       if (orderType != null) 'order_type': orderType,
+      if (fulfillmentType != null) 'fulfillment_type': fulfillmentType,
       if (customerName != null && customerName!.isNotEmpty)
         'customer_name': customerName,
       if (customerPhoneNumber != null && customerPhoneNumber!.isNotEmpty)
