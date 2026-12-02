@@ -464,6 +464,17 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
                                 ),
                               ),
                             ],
+                          ] else ...[
+                            SizedBox(height: 10.h),
+                            Text(
+                              'menu.stockUntrackedNote'.tr,
+                              style: TextStyle(
+                                fontSize: 11.5.sp,
+                                color: isDark
+                                    ? DarkColors.textSecondary
+                                    : LightColors.textSecondary,
+                              ),
+                            ),
                           ],
                         ],
                       ),

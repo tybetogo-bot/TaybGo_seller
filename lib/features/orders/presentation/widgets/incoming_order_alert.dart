@@ -1121,6 +1121,7 @@ class _IncomingOrderAlertState extends State<IncomingOrderAlert>
       0,
       (total, item) => total + item.quantity,
     );
+    final customerNoteRequest = _customerNoteRequest(order);
 
     return Container(
       width: double.infinity,
@@ -1236,9 +1237,71 @@ class _IncomingOrderAlertState extends State<IncomingOrderAlert>
               ),
             ),
           ],
+          if (customerNoteRequest != null) ...[
+            SizedBox(height: 10.h),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 9.h),
+              decoration: BoxDecoration(
+                color: AppColors.warning.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10.r),
+                border: Border.all(
+                  color: AppColors.warning.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.sticky_note_2_outlined,
+                    size: 17.w,
+                    color: AppColors.warningDark,
+                  ),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'orders.changeRequest.customerNoteLabel'.tr,
+                          style: TextStyle(
+                            color: AppColors.warningDark,
+                            fontSize: 11.sp,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        SizedBox(height: 2.h),
+                        Text(
+                          customerNoteRequest.customerNote!.trim(),
+                          style: TextStyle(
+                            color: textPrimary,
+                            fontSize: 13.sp,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  OrderChangeRequestSummary? _customerNoteRequest(OrderModel order) {
+    final latest = order.latestChangeRequest;
+    if (latest != null &&
+        !latest.isPending &&
+        latest.customerNote?.trim().isNotEmpty == true) {
+      return latest;
+    }
+    for (final request in order.resolvedChangeRequests.reversed) {
+      if (request.customerNote?.trim().isNotEmpty == true) return request;
+    }
+    return null;
   }
 
   Widget _buildErrorMessage(String message) {
