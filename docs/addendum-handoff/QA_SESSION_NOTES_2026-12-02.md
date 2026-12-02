@@ -1,6 +1,17 @@
 # QA Session Notes — 2026-12-02
 
-> Companion to `SESSION_HANDOFF_2026-12-02.md`. This file records what was actually tested in the interactive staging QA session, what broke, what was fixed, what is blocked, and what remains untested. All changes below are **uncommitted local source changes** unless stated otherwise.
+> Companion to `SESSION_HANDOFF_2026-12-02.md`. This file records what was actually tested in the interactive staging QA session, what broke, what was fixed, what is blocked, and what remains untested. All changes below are committed to the PR branches listed below.
+
+## 0. Pull Requests Opened
+
+| Repository | PR | Base ← Head |
+| :--- | :--- | :--- |
+| `tybetogo-bot/backend` | [#96](https://github.com/tybetogo-bot/backend/pull/96) | `dev` ← `codex/change-request-payment-choice` |
+| `tybetogo-bot/TaybGo_seller` | [#14](https://github.com/tybetogo-bot/TaybGo_seller/pull/14) | `dev` ← `codex/qa-fixes-seller-notes-20261202` |
+| `tybetogo-bot/TaybGo_driver` | [#15](https://github.com/tybetogo-bot/TaybGo_driver/pull/15) | `dev` ← `codex/localize-invalid-credentials-20261202` |
+| `tybetogo-bot/TaybGo_admin` | [#13](https://github.com/tybetogo-bot/TaybGo_admin/pull/13) | `dev` ← `codex/localize-invalid-credentials-20261202` |
+| `tybetogo-bot/customerapp` | [#21](https://github.com/tybetogo-bot/customerapp/pull/21) | `main` ← `codex/orders-payment-choice-fixes-20261202` |
+| `tybetogo-bot/customer` | [#18](https://github.com/tybetogo-bot/customer/pull/18) | `dev` ← `codex/orders-store-filter-20261202` |
 
 ## 1. Environment
 
@@ -154,7 +165,7 @@ For a price increase on a change request:
 - Seller/Driver cash collection reminders for the new gift-card→cash split (backend fields are in place; runtime not yet retested)
 - Web change-request payment choice UI
 
-## 7. Changed Files (uncommitted)
+## 7. Changed Files (in the PR branches)
 
 **Backend**
 - `orders/api/change_request_serializers.py`
