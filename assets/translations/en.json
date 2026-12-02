@@ -1176,6 +1176,15 @@
       "change1": "Create and manage Rescue Deals with discounted menu items, quantities, schedules, and optional customer limits.",
       "change2": "View live availability and reserved or sold quantities, adjust stock, pause or resume deals, and archive finished offers.",
       "change3": "Keep Rescue Deal prices and item labels accurate in order details and when editing orders."
+    },
+    "v1025": {
+      "date": "2 December 2026",
+      "change1": "Added General Market store-type mode, minimum order settings, inline stock adjustments, out-of-stock alerts, and confirmation for zero-stock manual orders.",
+      "change2": "Added In-Store Pickup badges and pickup actions without driver dispatch, plus signed customer attachment previews.",
+      "change3": "Enabled pre-driver post-accept live order editing, unpaid cash override with full audit history, and cancel-with-refund controls for stalled paid change requests.",
+      "change4": "Added Monthly Store PDF Exports, mandatory verified owner email enforcement, and Wallet/Gift Card + Cash split totals.",
+      "change5": "Added unified notification deep-linking across orders, stock alerts, support tickets, and monthly exports, and fixed standalone route email gating.",
+      "change6": "Localized PDF receipts with Arabic RTL support and completed 100% translation parity across all 11 supported languages."
     }
   },
   "earnings": {

@@ -1110,6 +1110,15 @@
       "change1": "Tilføjet en dedikeret Android-notifikationskanal i baggrunden med en brugerdefineret alarmlyd.",
       "change2": "Baggrundsnotifikationer bruger nu den nye 20-sekunders lyd, mens forgrundsnotifikationer beholder den valgte gentagelsesindstilling.",
       "date": "30. september 2026"
+    },
+    "v1025": {
+      "date": "2. december 2026",
+      "change1": "Tilføjet butikstype til dagligvarebutikker, minimumsordreindstillinger, direkte lagerjustering, advarsler om udsolgte varer og bekræftelse af manuelle ordrer uden lager.",
+      "change2": "Tilføjet badges og handlinger til afhentning i butik uden chaufførudsending samt forhåndsvisning af signerede kundevedhæftninger.",
+      "change3": "Aktiveret live ordredigering efter accept før chaufførtildeling, kontant-tilsidesættelse med fuld revisionshistorik samt annullering med refusion for afventende betalte ændringsanmodninger.",
+      "change4": "Tilføjet månedlige PDF-butikseksporter, obligatorisk ejermail-kontrol og opdeling mellem gavekort/wallet og kontant betaling.",
+      "change5": "Tilføjet samlet dyplink-routing fra notifikationer til ordrer, lageradvarsler, supportsager og månedlige eksporter samt e-mailbeskyttelse på enkeltstående ruter.",
+      "change6": "Lokaliseret PDF-kvitteringer og opnået 100 % oversættelsesparitet på tværs af alle 11 understøttede sprog."
     }
   },
   "earnings": {

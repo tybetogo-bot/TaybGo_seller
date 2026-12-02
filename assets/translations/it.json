@@ -1110,6 +1110,15 @@
       "change1": "Aggiunto un canale di notifica Android in background dedicato con un suono di avviso personalizzato.",
       "change2": "Le notifiche in background ora usano il nuovo suono da 20 secondi, mentre quelle in primo piano mantengono l’impostazione di ripetizione selezionata.",
       "date": "30 settembre 2026"
+    },
+    "v1025": {
+      "date": "2 dicembre 2026",
+      "change1": "Aggiunta la modalità Mercato generale, importo minimo d’ordine, modifica rapida delle scorte, avvisi di esaurimento e conferma per ordini manuali a stock zero.",
+      "change2": "Aggiunti badge e azioni per il ritiro in negozio senza invio fattorino e anteprima degli allegati cliente firmati.",
+      "change3": "Attivata la modifica ordine live dopo l’accettazione prima dell’assegnazione del fattorino, override contanti con storico completo e annullamento con rimborso per richieste pagate in sospeso.",
+      "change4": "Aggiunte esportazioni PDF mensili, verifica obbligatoria dell’e-mail del titolare e riepilogo suddiviso wallet/buono regalo + contanti.",
+      "change5": "Aggiunto routing unificato dalle notifiche a ordini, avvisi di stock, ticket di supporto ed esportazioni mensili, più protezione e-mail sulle rotte standalone.",
+      "change6": "Localizzate le ricevute PDF (con supporto RTL arabo) e raggiunta la parità di traduzione al 100% su tutte le 11 lingue."
     }
   },
   "earnings": {

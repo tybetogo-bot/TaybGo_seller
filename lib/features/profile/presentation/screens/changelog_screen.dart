@@ -13,8 +13,20 @@ class ChangelogScreen extends ConsumerWidget {
   static const _releases = [
     _ReleaseNotes(
       version: AppConfig.appVersion,
-      dateKey: 'changelog.v1024.date',
+      dateKey: 'changelog.v1025.date',
       isCurrent: true,
+      changeKeys: [
+        'changelog.v1025.change1',
+        'changelog.v1025.change2',
+        'changelog.v1025.change3',
+        'changelog.v1025.change4',
+        'changelog.v1025.change5',
+        'changelog.v1025.change6',
+      ],
+    ),
+    _ReleaseNotes(
+      version: '1.0.24+29',
+      dateKey: 'changelog.v1024.date',
       changeKeys: [
         'changelog.v1024.change1',
         'changelog.v1024.change2',

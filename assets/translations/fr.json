@@ -1110,6 +1110,15 @@
       "change1": "Ajout d’un canal de notification Android en arrière-plan dédié avec une alerte sonore personnalisée.",
       "change2": "Les notifications en arrière-plan utilisent désormais le nouveau son de 20 secondes tandis que celles au premier plan conservent le réglage de répétition choisi.",
       "date": "30 septembre 2026"
+    },
+    "v1025": {
+      "date": "2 décembre 2026",
+      "change1": "Ajout du mode Marché général, du montant minimum de commande, de l’ajustement direct des stocks, des alertes de rupture et de confirmation pour les commandes manuelles sans stock.",
+      "change2": "Ajout des badges et actions de retrait en magasin sans envoi de livreur, ainsi que l’aperçu des pièces jointes client signées.",
+      "change3": "Activation de l’édition en direct après acceptation avant attribution d’un livreur, dérogation espèces avec historique complet et annulation avec remboursement pour les demandes payées en attente.",
+      "change4": "Ajout des exports PDF mensuels, de l’exigence d’e-mail vérifié du propriétaire et du détail portefeuille/carte cadeau + espèces.",
+      "change5": "Ajout du routage unifié des notifications vers les commandes, alertes de stock, tickets support et exports mensuels, et protection par e-mail des routes isolées.",
+      "change6": "Localisation complète des reçus PDF (avec support arabe RTL) et parité de traduction à 100 % sur les 11 langues."
     }
   },
   "earnings": {

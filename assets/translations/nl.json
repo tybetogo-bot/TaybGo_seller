@@ -1110,6 +1110,15 @@
       "change1": "Een speciaal Android-achtergrondmeldingskanaal met een aangepast waarschuwingsgeluid toegevoegd.",
       "change2": "Achtergrondmeldingen gebruiken nu het nieuwe geluid van 20 seconden, terwijl meldingen op de voorgrond de gekozen herhalingsinstelling behouden.",
       "date": "30 september 2026"
+    },
+    "v1025": {
+      "date": "2 december 2026",
+      "change1": "Algemene Markt-winkelmodus, minimumbestelbedrag, directe voorraadaanpassing, uitverkocht-meldingen en bevestiging voor handmatige bestellingen zonder voorraad toegevoegd.",
+      "change2": "Badges en afhaalacties voor afhalen in de winkel zonder bezorger en voorbeelden van ondertekende klantbijlagen toegevoegd.",
+      "change3": "Live bestellingsbewerking na acceptatie vóór toewijzing van een bezorger, contante overschrijving met volledige auditgeschiedenis en annuleren met terugbetaling bij openstaande betaalde wijzigingen ingeschakeld.",
+      "change4": "Maandelijkse PDF-exports, verplichte eigenaar-e-mailcontrole en weergave van wallet/cadeaukaart + contant toegevoegd.",
+      "change5": "Uniforme notificatie-navigatie voor bestellingen, voorraadmeldingen, supporttickets en maandexports en e-mailbeveiliging op losse routes toegevoegd.",
+      "change6": "PDF-bonnen gelokaliseerd inclusief Arabische RTL-ondersteuning en 100% vertaalpariteit bereikt voor alle 11 ondersteunde talen."
     }
   },
   "earnings": {

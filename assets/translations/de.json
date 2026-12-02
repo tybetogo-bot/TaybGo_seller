@@ -1110,6 +1110,15 @@
       "change1": "Dedizierten Android-Hintergrund-Benachrichtigungskanal mit benutzerdefiniertem Signalton hinzugefügt.",
       "change2": "Hintergrundbenachrichtigungen nutzen jetzt den neuen 20-Sekunden-Ton, während Vordergrundbenachrichtigungen die gewählte Wiederholungseinstellung behalten.",
       "date": "30. September 2026"
+    },
+    "v1025": {
+      "date": "2. Dezember 2026",
+      "change1": "Geschäftstyp „Allgemeiner Markt“, Mindestbestellwert, direkte Bestandsanpassung, Warnungen bei fehlendem Bestand sowie Bestätigung für manuelle Bestellungen ohne Bestand hinzugefügt.",
+      "change2": "Badges und Abläufe für Abholung im Geschäft ohne Fahrerdispo sowie Vorschau signierter Kundenanhänge hinzugefügt.",
+      "change3": "Live-Bestellbearbeitung nach Annahme vor Fahrerzuweisung, Bar-Überschreibung mit vollständigem Prüfprotokoll und Stornierung mit Erstattung bei offenen bezahlten Änderungsanfragen ermöglicht.",
+      "change4": "Monatliche Store-PDF-Exporte, verpflichtende Inhaber-E-Mail-Prüfung und Aufschlüsselung von Wallet/Geschenkkarte und Barzahlung ergänzt.",
+      "change5": "Einheitliches Benachrichtigungs-Routing für Bestellungen, Bestandswarnungen, Support-Tickets und Monatsexporte sowie E-Mail-Schutz für eigenständige Routen ergänzt.",
+      "change6": "PDF-Belege vollständig lokalisiert (inkl. arabischem RTL-Layout) und 100 % Übersetzungsparität für alle 11 unterstützten Sprachen erreicht."
     }
   },
   "earnings": {

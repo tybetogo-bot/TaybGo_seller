@@ -1110,6 +1110,15 @@
       "change1": "Lade till en dedikerad Android-bakgrundsaviseringskanal med anpassat varningsljud.",
       "change2": "Bakgrundsaviseringar använder nu det nya 20-sekundersljudet medan förgrundsaviseringar behåller vald upprepningsinställning.",
       "date": "30 september 2026"
+    },
+    "v1025": {
+      "date": "2 december 2026",
+      "change1": "Lade till butiksläge för dagligvarubutik, inställningar för minsta orderbelopp, direkt lagerjustering, lagerslut-varningar och bekräftelse för manuella ordrar utan lager.",
+      "change2": "Lade till märken och åtgärder för upphämtning i butik utan förarutskick samt förhandsvisning av signerade kundbilagor.",
+      "change3": "Aktiverade live-redigering efter godkännande före förartilldelning, kontantåsidosättande med full granskningshistorik och avbokning med återbetalning för väntande betalda ändringar.",
+      "change4": "Lade till månatliga PDF-exporter, obligatorisk ägar-e-postkontroll och uppdelning av plånbok/presentkort + kontant betalning.",
+      "change5": "Lade till enhetlig aviseringsnavigering till ordrar, lagervarningar, supportärenden och månadsexporter samt e-postskydd på fristående rutter.",
+      "change6": "Lokaliserade PDF-kvitton med arabiskt RTL-stöd och uppnådde 100 % översättningsparitet på alla 11 språk."
     }
   },
   "earnings": {

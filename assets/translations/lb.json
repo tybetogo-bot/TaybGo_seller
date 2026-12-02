@@ -1110,6 +1110,15 @@
       "change1": "Een eegene Android-Hannergrond-Notifikatiounskanal mat engem personaliséierten Alarmtoun bäigefüügt.",
       "change2": "Hannergrondnotifikatioune benotzen elo den neien 20-Sekonnen-Toun, wärend Virdergrondnotifikatiounen déi gewielte Widderhuelungsastellung behalen.",
       "date": "30. September 2026"
+    },
+    "v1025": {
+      "date": "2. Dezember 2026",
+      "change1": "General-Market-Modus, Mindestbestellwäert, direkt Lagerupassung, Alarm bei eidelem Lager a Bestätegung fir manuell Bestellungen ouni Stock bäigefüügt.",
+      "change2": "Badges an Aktioune fir Ofhuelung am Buttek ouni Chauffersich souwéi Virschau vu signéierte Client-Unhäng bäigefüügt.",
+      "change3": "Live-Beaarbechtung no der Akzeptanz virun der Chaufferzouweisung, Boer-Iwwerschreiwung mat komplettem Audit-Verlaf an Annulatioun mat Remboursement fir blockéiert bezuelten Ännerungen aktivéiert.",
+      "change4": "Monatlech PDF-Butteksexporter, obligatoresch E-Mail-Kontroll fir de Besëtzer an Opdeelung vu Wallet/Cadeaukaart + Boergeld bäigefüügt.",
+      "change5": "Eenheetlech Notifikatiouns-Navigatioun fir Bestellungen, Lager-Alarmer, Support-Ticketen a monatlech Exporter souwéi E-Mail-Schutz op standalone Säite bäigefüügt.",
+      "change6": "PDF-Beleeg mat arabeschem RTL komplett lokaliséiert an 100 % Iwwersetzungsparitéit iwwer all 11 Sproochen erreecht."
     }
   },
   "earnings": {

@@ -1110,6 +1110,15 @@
       "change1": "Lisättiin oma Androidin taustailmoituskanava mukautetulla hälytysäänellä.",
       "change2": "Taustailmoitukset käyttävät nyt uutta 20 sekunnin ääntä, kun taas etualan ilmoitukset säilyttävät valitun toistoasetuksen.",
       "date": "30. syyskuuta 2026"
+    },
+    "v1025": {
+      "date": "2. joulukuuta 2026",
+      "change1": "Lisättiin yleiskauppatila, vähimmäistilausasetukset, suora varastomäärän säätö, varaston loppumishälytykset ja vahvistus nollasaldoisten manuaalitilausten luontiin.",
+      "change2": "Lisättiin myymälänoudon tunnisteet ja toiminnot ilman kuljettajatilausta sekä allekirjoitettujen asiakasliitteiden esikatselu.",
+      "change3": "Otettiin käyttöön tilausten muokkaus hyväksynnän jälkeen ennen kuljettajan määritystä, käteisohitus täydellä muutoshistorialla ja peruutus hyvityksellä jumiutuneille maksetuille muutospyynnöille.",
+      "change4": "Lisättiin kuukausittaiset PDF-myymäläraportit, pakollinen omistajan sähköpostivaatimus sekä lahjakortin/lompakon ja käteisen maksuerittely.",
+      "change5": "Lisättiin yhtenäinen ilmoitusten syväreititys tilauksiin, varastohälytyksiin, tukipyyntöihin ja kuukausiraportteihin sekä sähköpostisuojaus erillisille reiteille.",
+      "change6": "Paikallistettiin PDF-kuitit arabian RTL-tuella ja saavutettiin 100 % käännösyhdenmukaisuus kaikilla 11 tuetulla kielellä."
     }
   },
   "earnings": {

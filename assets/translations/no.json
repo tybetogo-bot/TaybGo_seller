@@ -1110,6 +1110,15 @@
       "change1": "Lagt til en dedikert Android-bakgrunnsvarslingskanal med egendefinert varsellyd.",
       "change2": "Bakgrunnsvarsler bruker nå den nye 20-sekunderslyden mens forgrunnsvarsler beholder valgt gjentakelsesinnstilling.",
       "date": "30. september 2026"
+    },
+    "v1025": {
+      "date": "2. desember 2026",
+      "change1": "Lagt til butikkmodus for dagligvaremarked, minstebeløp for bestilling, direkte lagerjustering, varsler om utsolgt vare og bekreftelse for manuelle ordrer uten lager.",
+      "change2": "Lagt til merker og handlinger for henting i butikk uten sjåførutsending samt forhåndsvisning av signerte kundevedlegg.",
+      "change3": "Aktivert live ordreredigering etter godkjenning før sjåførtildeling, kontant-overstyring med full revisjonslogg og kansellering med refusjon for ventende betalte endringsforespørsler.",
+      "change4": "Lagt til månedlige PDF-butikkeksporter, påkrevd verifisert eier-e-post og fordeling av lommebok/gavekort + kontant betaling.",
+      "change5": "Lagt til samlet varselnavigasjon for ordrer, lagervarsler, supportsaker og månedseksporter, samt e-postbeskyttelse for frittstående ruter.",
+      "change6": "Lokalisert PDF-kvitteringer med arabisk RTL-støtte og oppnådd 100 % oversettelsesparitet på tvers av alle 11 støttede språk."
     }
   },
   "earnings": {
