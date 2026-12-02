@@ -107,4 +107,18 @@ extension NotificationModelExtension on NotificationModel {
 
   /// Get related order ID from data
   int? get orderId => _asInt(data?['order_id'] ?? data?['orderId']);
+
+  /// Get related item ID from data (e.g. item_out_of_stock)
+  int? get itemId => _asInt(data?['item_id'] ?? data?['itemId']);
+
+  /// Get related restaurant ID from data
+  int? get restaurantId =>
+      _asInt(data?['restaurant_id'] ?? data?['restaurantId']);
+
+  /// Get related export ID from data
+  int? get exportId => _asInt(data?['export_id'] ?? data?['exportId']);
+
+  /// Get related change request ID from data
+  String? get changeRequestId =>
+      (data?['change_request_id'] ?? data?['changeRequestId'])?.toString();
 }

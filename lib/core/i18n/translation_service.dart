@@ -293,6 +293,6 @@ class Tr {
   // ============ Errors ============
   static String get genericError => 'errors.generic'.tr;
   static String get networkError => 'errors.network'.tr;
-  static String get serverError => 'errors.serverError'.tr;
+  static String get serverError => 'errors.server'.tr;
   static String get unauthorized => 'errors.unauthorized'.tr;
 }

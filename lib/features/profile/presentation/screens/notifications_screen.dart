@@ -7,10 +7,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/routes.dart';
 import '../../../../core/i18n/i18n.dart';
+import '../../../../core/navigation/notification_router.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../menu/application/menu_notifier.dart';
 import '../../../notifications/application/notifications_notifier.dart';
 import '../../../notifications/data/models/notification_model.dart';
+import '../../../orders/application/orders_notifier.dart';
 
 /// Notifications screen with real notifications from API
 class NotificationsScreen extends ConsumerWidget {
@@ -129,17 +132,20 @@ class NotificationsScreen extends ConsumerWidget {
       );
     }
 
-    final ticketId = notification.ticketId;
-    if (notification.isSupportNotification && ticketId != null) {
-      context.push(
-        Routes.supportTicketDetailPath(
-          ticketId.toString(),
-          messageId: notification.messageId,
-        ),
+    final target = resolveNotificationModelTarget(
+      notification,
+      preferNotificationSupportRoute: false,
+    );
+    if (target.isOrderEvent && target.orderId != null) {
+      unawaited(
+        ref.read(ordersProvider.notifier).fetchOrderById(target.orderId!),
       );
+    } else if (target.isItemEvent) {
+      unawaited(ref.read(menuProvider.notifier).refresh());
     }
-    // Unknown or incomplete payloads intentionally remain on the notification
-    // page, which is the safe fallback destination.
+    if (target.route != Routes.notifications) {
+      context.push(target.route);
+    }
   }
 
   Widget _buildErrorState(

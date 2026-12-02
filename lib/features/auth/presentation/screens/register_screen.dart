@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/routes.dart';
+import '../../../../core/config/constants.dart';
 import '../../../../core/i18n/i18n.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../../core/theme/theme.dart';
@@ -22,7 +23,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _phoneController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  bool _isLoading = false;
+  final bool _isLoading = false;
 
   @override
   void dispose() {
@@ -33,16 +34,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _handleRegister() async {
+  void _handleRegister() {
     if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _isLoading = true);
-    await Future.delayed(const Duration(seconds: 2));
-
-    if (mounted) {
-      setState(() => _isLoading = false);
-      context.go(Routes.home);
-    }
+    // Public registration is handled through OTP onboarding from Login.
+    context.go(Routes.login);
   }
 
   @override
@@ -90,10 +85,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       controller: _emailController,
                       label: 'auth.email'.tr,
                       validator: (value) {
-                        if (value == null || value.isEmpty) {
+                        if (value == null || value.trim().isEmpty) {
                           return 'validation.required'.tr;
                         }
-                        if (!value.contains('@')) {
+                        final normalized = ValidationPatterns.normalizeEmail(
+                          value,
+                        );
+                        if (!ValidationPatterns.email.hasMatch(normalized)) {
                           return 'validation.invalidEmail'.tr;
                         }
                         return null;
@@ -146,7 +144,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'Already have an account? ',
+                          '${'auth.alreadyHaveAccount'.tr} ',
                           style: TextStyle(
                             fontSize: 14.sp,
                             color: isDark ? DarkColors.textSecondary : LightColors.textSecondary,
@@ -155,7 +153,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         TextButton(
                           onPressed: () => context.go(Routes.login),
                           child: Text(
-                            'Login',
+                            'auth.signIn'.tr,
                             style: TextStyle(
                               fontSize: 14.sp,
                               fontWeight: FontWeight.w600,

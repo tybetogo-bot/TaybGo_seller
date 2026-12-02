@@ -22,6 +22,7 @@ abstract class MenuDataSource {
     required Map<String, dynamic> data,
   });
   Future<MenuItemModel> updateMenuItem(String id, Map<String, dynamic> data);
+  Future<MenuItemModel> patchMenuItem(String id, Map<String, dynamic> data);
   Future<void> deleteMenuItem(String id);
   Future<ItemStats> getItemStats(String id);
 }
@@ -34,8 +35,29 @@ class MenuRemoteDataSource implements MenuDataSource {
 
   @override
   Future<List<CategoryModel>> getCategories(String restaurantId) async {
-    final response = await _api.getCategories(restaurantId: restaurantId);
-    return response.results;
+    final categories = <CategoryModel>[];
+    final seenIds = <String>{};
+    final seenPages = <int>{};
+    var page = 1;
+    while (page <= 100 && seenPages.add(page)) {
+      final response = await _api.getCategories(
+        restaurantId: restaurantId,
+        page: page,
+      );
+      for (final category in response.results) {
+        if (seenIds.add(category.id)) {
+          categories.add(category);
+        }
+      }
+      final nextUrl = response.next?.trim();
+      if (nextUrl == null || nextUrl.isEmpty || response.results.isEmpty) {
+        break;
+      }
+      page =
+          int.tryParse(Uri.tryParse(nextUrl)?.queryParameters['page'] ?? '') ??
+          page + 1;
+    }
+    return categories;
   }
 
   @override
@@ -69,8 +91,29 @@ class MenuRemoteDataSource implements MenuDataSource {
 
   @override
   Future<List<MenuItemModel>> getMenuItems(String restaurantId) async {
-    final response = await _api.getItems(restaurantId: restaurantId);
-    return response.results;
+    final items = <MenuItemModel>[];
+    final seenIds = <String>{};
+    final seenPages = <int>{};
+    var page = 1;
+    while (page <= 100 && seenPages.add(page)) {
+      final response = await _api.getItems(
+        restaurantId: restaurantId,
+        page: page,
+      );
+      for (final item in response.results) {
+        if (seenIds.add(item.id)) {
+          items.add(item);
+        }
+      }
+      final nextUrl = response.next?.trim();
+      if (nextUrl == null || nextUrl.isEmpty || response.results.isEmpty) {
+        break;
+      }
+      page =
+          int.tryParse(Uri.tryParse(nextUrl)?.queryParameters['page'] ?? '') ??
+          page + 1;
+    }
+    return items;
   }
 
   @override
@@ -95,6 +138,14 @@ class MenuRemoteDataSource implements MenuDataSource {
     Map<String, dynamic> data,
   ) async {
     return await _api.updateItem(id, data);
+  }
+
+  @override
+  Future<MenuItemModel> patchMenuItem(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    return await _api.patchItem(id, data);
   }
 
   @override

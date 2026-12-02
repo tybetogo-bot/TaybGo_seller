@@ -48,6 +48,51 @@ void main() {
 
       expect(json['customer_name'], 'Test Customer');
       expect(json['customer_phone_number'], '+4390002');
+      expect(json['fulfillment_type'], 'DELIVERY');
+    });
+
+    test('pickup preview & seller checkout omit dropoff/vehicle and zero tip', () {
+      const preview = FoodPricePreviewRequest(
+        restaurantId: 15,
+        fulfillmentType: 'PICKUP',
+        dropoffAddressData: address,
+        tip: '3.00',
+        items: [CartItem(itemId: 42, quantity: 2)],
+        requestedVehicleType: VehicleType.bike,
+        requestedDeliveryType: VehicleType.bike,
+      );
+
+      final previewJson = preview.toJson();
+      expect(previewJson['fulfillment_type'], 'PICKUP');
+      expect(previewJson['tip'], '0.00');
+      expect(previewJson, isNot(contains('dropoff_address')));
+      expect(previewJson, isNot(contains('requested_vehicle_type')));
+      expect(previewJson, isNot(contains('requested_delivery_type')));
+
+      const pickupCheckout = FoodCheckoutRequest(
+        restaurantId: 15,
+        fulfillmentType: 'PICKUP',
+        subtotalAmount: '18.00',
+        deliveryFee: '0.00',
+        tip: '2.00',
+        totalAmount: '18.00',
+        customerName: 'Walk-in Customer',
+        customerPhoneNumber: '+4390002',
+        dropoffAddressData: address,
+        requestedVehicleType: VehicleType.car,
+        couponCode: 'SAVE10',
+        items: [CartItem(itemId: 42, quantity: 2)],
+      );
+
+      final checkoutJson = pickupCheckout.toSellerCheckoutJson();
+      expect(checkoutJson['restaurant_id'], 15);
+      expect(checkoutJson['fulfillment_type'], 'PICKUP');
+      expect(checkoutJson['payment_type'], 'CASH');
+      expect(checkoutJson['tip'], '0.00');
+      expect(checkoutJson['coupon_code'], 'SAVE10');
+      expect(checkoutJson['customer_phone_number'], '+4390002');
+      expect(checkoutJson, isNot(contains('dropoff_address')));
+      expect(checkoutJson, isNot(contains('requested_vehicle_type')));
     });
   });
 }

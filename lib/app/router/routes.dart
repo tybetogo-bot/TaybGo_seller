@@ -85,6 +85,9 @@ class Routes {
   static const String coupons = '/profile/coupons';
   static const String couponsName = 'coupons';
 
+  static const String monthlyExports = '/profile/monthly-exports';
+  static const String monthlyExportsName = 'monthlyExports';
+
   // ============ Coupons ============
   static const String addCoupon = '/coupons/add';
   static const String addCouponName = 'addCoupon';
@@ -166,10 +169,13 @@ class Routes {
   /// Get edit order path with id
   static String editOrderPath(String orderId) => '/orders/edit/$orderId';
 
-  /// Get orders path with an optional tab query parameter.
-  static String ordersPath({String? tab}) {
-    if (tab == null || tab.isEmpty) return orders;
-    return '$orders?tab=$tab';
+  /// Get orders path with optional tab and filter query parameters.
+  static String ordersPath({String? tab, String? filter}) {
+    final params = <String, String>{};
+    if (tab != null && tab.isNotEmpty) params['tab'] = tab;
+    if (filter != null && filter.isNotEmpty) params['filter'] = filter;
+    if (params.isEmpty) return orders;
+    return Uri(path: orders, queryParameters: params).toString();
   }
 
   /// Get menu item path with id

@@ -86,7 +86,7 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () {
               // TODO: Navigate to documentation when implemented
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Documentation coming soon!'.tr)),
+                SnackBar(content: Text('settings.documentationComingSoon'.tr)),
               );
             },
             isDark: isDark,

@@ -72,7 +72,7 @@ void main() {
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('orders.incoming.saveItems'.tr));
+      await tester.tap(find.text('orders.requestCustomerApproval'.tr));
       await tester.pumpAndSettle();
       expect(result, hasLength(2));
       expect(result![0].toJson(), {'item_id': 21, 'quantity': 1});

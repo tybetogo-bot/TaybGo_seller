@@ -95,20 +95,13 @@ class CustomerOrdersState {
         (o) =>
             o.status == OrderStatusEnum.accepted ||
             o.status == OrderStatusEnum.driverNotificationSent ||
-            o.status == OrderStatusEnum.onTheWay,
+            o.status == OrderStatusEnum.onTheWay ||
+            o.isReadyForPickupActive,
       )
       .toList();
 
-  List<OrderModel> get completedOrders => orders
-      .where(
-        (o) =>
-            o.status == OrderStatusEnum.delivered ||
-            o.status == OrderStatusEnum.restaurantDelivered ||
-            o.status == OrderStatusEnum.expired ||
-            o.status == OrderStatusEnum.rejected ||
-            o.status == OrderStatusEnum.cancelled,
-      )
-      .toList();
+  List<OrderModel> get completedOrders =>
+      orders.where((o) => o.isCompleted).toList();
 }
 
 /// Customer orders notifier for managing order state (Riverpod 3.x)
@@ -517,6 +510,7 @@ class CustomerOrdersNotifier extends Notifier<CustomerOrdersState> {
 
   void clearPreview() {
     _latestPreviewRequestId++;
+    if (!ref.mounted) return;
     state = state.copyWith(
       isPreviewLoading: false,
       clearPreviewQuote: true,

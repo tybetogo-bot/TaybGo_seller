@@ -8,6 +8,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../restaurant/application/restaurant_state.dart';
+import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../application/orders_notifier.dart';
 import '../../data/models/order_model.dart';
 import 'order_api_debug_inspector.dart';
@@ -235,6 +236,14 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
     final action = _getPrimaryAction();
     if (action == null) return;
 
+    if (widget.order.hasActiveChangeRequest &&
+        action.normalizedValue != 'REJECTED' &&
+        action.normalizedValue != 'CANCELLED') {
+      _showErrorSnackBar('orders.changeRequest.resolveInDetailsHint'.tr);
+      widget.onTap();
+      return;
+    }
+
     switch (action.normalizedValue) {
       case 'ACCEPTED':
         await _handleAcceptAction();
@@ -255,8 +264,12 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
 
   Future<void> _handleAcceptAction() async {
     final order = widget.order;
-    int? delayMinutes;
     final notifier = ref.read(ordersProvider.notifier);
+    if (order.hasActiveChangeRequest || !notifier.canAcceptOrder(order)) {
+      _showErrorSnackBar('orders.changeRequestPendingAcceptBlocked'.tr);
+      return;
+    }
+    int? delayMinutes;
     if (notifier.isDriverDispatchAvailableForOrder(order)) {
       delayMinutes = await showDriverDispatchDelaySelector(
         context,
@@ -581,6 +594,7 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
     // destructive command. Keep those choices behind their dedicated button
     // and selector instead of silently executing a status swipe.
     return widget.order.status != OrderStatusEnum.pending &&
+        !widget.order.hasActiveChangeRequest &&
         widget.order.allowedActions.isEmpty &&
         _getNextStatus() != null;
   }
@@ -603,6 +617,15 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
         return 'orders.rejectOrder'.tr;
       case 'CANCELLED':
         return 'orders.cancelOrder'.tr;
+      case 'COMPLETED':
+        return widget.order.isPickup
+            ? 'orders.completePickup'.tr
+            : (action.label ??
+                  _getPrimaryActionLabel(OrderStatusEnum.delivered));
+      case 'RESTAURANT_DELIVERED':
+        return widget.order.isPickup
+            ? 'orders.markReadyForPickup'.tr
+            : _getPrimaryActionLabel(OrderStatusEnum.restaurantDelivered);
       default:
         return action.status == null
             ? (action.label ?? action.value)
@@ -636,15 +659,27 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
       case OrderStatusEnum.onTheWay:
         return 'orders.markOnTheWay'.tr;
       case OrderStatusEnum.delivered:
-        return 'orders.markDelivered'.tr;
+        return widget.order.isPickup
+            ? 'orders.completePickup'.tr
+            : 'orders.markDelivered'.tr;
       case OrderStatusEnum.restaurantDelivered:
-        return 'orders.markRestaurantDelivered'.tr;
+        return widget.order.isPickup
+            ? 'orders.markReadyForPickup'.tr
+            : 'orders.markRestaurantDelivered'.tr;
       default:
         return _getStatusLabel(nextStatus);
     }
   }
 
   String _getStatusLabel(OrderStatusEnum status) {
+    if (widget.order.isPickup) {
+      if (status == OrderStatusEnum.restaurantDelivered) {
+        return 'orders.pickupReadyTitle'.tr;
+      }
+      if (status == OrderStatusEnum.delivered) {
+        return 'orders.pickupCompletedTitle'.tr;
+      }
+    }
     switch (status) {
       case OrderStatusEnum.pending:
         return 'orders.status.pending'.tr;
@@ -705,8 +740,9 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
       case OrderStatusEnum.onTheWay:
         return 0.75;
       case OrderStatusEnum.delivered:
-      case OrderStatusEnum.restaurantDelivered:
         return 1.0;
+      case OrderStatusEnum.restaurantDelivered:
+        return widget.order.isReadyForPickupActive ? 0.75 : 1.0;
       case OrderStatusEnum.expired:
       case OrderStatusEnum.rejected:
       case OrderStatusEnum.cancelled:
@@ -747,7 +783,12 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
       case OrderStatusEnum.driverNotificationSent:
         return Icons.notifications_active_rounded; // Driver notified
       case OrderStatusEnum.accepted:
-        return Icons.restaurant_menu_rounded; // Preparing food
+        if (widget.order.isPickup) {
+          return Icons.shopping_bag_rounded;
+        }
+        return ref.read(selectedRestaurantProvider)?.isGeneralMarket == true
+            ? Icons.inventory_2_rounded
+            : Icons.restaurant_menu_rounded; // Preparing order
       case OrderStatusEnum.onTheWay:
         return Icons.delivery_dining_rounded; // On delivery
       case OrderStatusEnum.delivered:
@@ -763,6 +804,14 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
   }
 
   String _getStatusDescription(OrderStatusEnum status) {
+    if (widget.order.isPickup) {
+      if (status == OrderStatusEnum.restaurantDelivered) {
+        return 'orders.pickupReadyDesc'.tr;
+      }
+      if (status == OrderStatusEnum.delivered) {
+        return 'orders.pickupCompletedDesc'.tr;
+      }
+    }
     switch (status) {
       case OrderStatusEnum.pending:
         return 'orders.statusDesc.pending'.tr;
@@ -794,10 +843,13 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
     final order = widget.order;
     final status = order.status;
     final statusColor = _getStatusColor(status);
-    final isTerminal = status.isTerminal;
     final nextStatus = _getNextStatus();
     final primaryAction = _getPrimaryAction();
+    final isTerminal = order.isCompleted && primaryAction == null;
     final notifier = ref.read(ordersProvider.notifier);
+    final isAcceptBlocked =
+        primaryAction?.normalizedValue == 'ACCEPTED' &&
+        !notifier.canAcceptOrder(order);
     final canReject = notifier.canRejectOrder(order);
     final canCancel = notifier.canCancelOrder(order);
     final canReschedule = order.allowsAction('RESCHEDULE_DRIVER');
@@ -902,6 +954,74 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
                                     ],
                                   ),
                                   SizedBox(height: 12.h),
+
+                                  if (order.isPickup ||
+                                      order.hasAttachments ||
+                                      order.hasActiveChangeRequest ||
+                                      (order.giftCardAmountApplied ?? 0) > 0) ...[
+                                    Align(
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: Wrap(
+                                        spacing: 6.w,
+                                        runSpacing: 6.h,
+                                        children: [
+                                          if (order.isPickup)
+                                            _OrderFeaturePill(
+                                              icon: Icons.storefront_rounded,
+                                              label: 'orders.inStorePickup'.tr,
+                                              color: AppColors.info,
+                                              isDark: isDark,
+                                            ),
+                                          if (order.hasAttachments)
+                                            _OrderFeaturePill(
+                                              icon: Icons.attach_file_rounded,
+                                              label:
+                                                  order.attachments.length == 1
+                                                  ? 'orders.attachmentSingle'.tr
+                                                  : 'orders.attachmentsCount'
+                                                        .trParams({
+                                                          'count':
+                                                              '${order.attachments.length}',
+                                                        }),
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.primary,
+                                              isDark: isDark,
+                                            ),
+                                          if (order.hasActiveChangeRequest)
+                                            _OrderFeaturePill(
+                                              icon: Icons.hourglass_top_rounded,
+                                              label:
+                                                  'orders.changeRequestPendingShort'
+                                                      .tr,
+                                              color: AppColors.warningDark,
+                                              isDark: isDark,
+                                            ),
+                                          if (order.hasGiftCardPayment)
+                                            _OrderFeaturePill(
+                                              icon: Icons.card_giftcard_rounded,
+                                              label: order.isFullyPaidByGiftCard
+                                                  ? 'orders.giftCardFullPill'
+                                                        .trParams({
+                                                          'amount':
+                                                              '€${order.giftCardAmountApplied!.toStringAsFixed(2)}',
+                                                        })
+                                                  : 'orders.giftCardPartialPill'
+                                                        .trParams({
+                                                          'amount':
+                                                              '€${order.giftCardAmountApplied!.toStringAsFixed(2)}',
+                                                        }),
+                                              color: order.isFullyPaidByGiftCard
+                                                  ? AppColors.success
+                                                  : AppColors.primary,
+                                              isDark: isDark,
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(height: 10.h),
+                                  ],
 
                                   // Current Status - Prominent display
                                   Container(
@@ -1068,7 +1188,8 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
                                     ],
                                   ),
 
-                                  if ((order.driverDispatchStatus != null ||
+                                  if (!order.isPickup &&
+                                      (order.driverDispatchStatus != null ||
                                           order.showPreparationEstimate) &&
                                       status != OrderStatusEnum.pending &&
                                       !order.isCompleted &&
@@ -1094,14 +1215,16 @@ class _AnimatedOrderCardState extends ConsumerState<AnimatedOrderCard>
                                   if (primaryAction != null) ...[
                                     SizedBox(height: 14.h),
                                     _StatusActionButton(
-                                      onTap: _handlePrimaryAction,
+                                      onTap: isAcceptBlocked
+                                          ? null
+                                          : _handlePrimaryAction,
                                       isLoading: _isProcessing,
-                                      nextStatusLabel: _getActionLabel(
-                                        primaryAction,
-                                      ),
-                                      nextStatusIcon: _getActionIcon(
-                                        primaryAction,
-                                      ),
+                                      nextStatusLabel: isAcceptBlocked
+                                          ? 'orders.awaitingCustomerApproval'.tr
+                                          : _getActionLabel(primaryAction),
+                                      nextStatusIcon: isAcceptBlocked
+                                          ? Icons.hourglass_top_rounded
+                                          : _getActionIcon(primaryAction),
                                     ),
                                   ] else if (status ==
                                       OrderStatusEnum.expired) ...[
@@ -1399,7 +1522,7 @@ class _StatusActionButton extends StatelessWidget {
     required this.nextStatusIcon,
   });
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool isLoading;
   final String nextStatusLabel;
   final IconData nextStatusIcon;
@@ -1407,13 +1530,16 @@ class _StatusActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primaryColor = Theme.of(context).colorScheme.primary;
+    final isDisabled = isLoading || onTap == null;
     return GestureDetector(
-      onTap: isLoading ? null : onTap,
+      onTap: isDisabled ? null : onTap,
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 16.w),
         decoration: BoxDecoration(
-          color: primaryColor,
+          color: onTap == null
+              ? primaryColor.withValues(alpha: 0.45)
+              : primaryColor,
           borderRadius: BorderRadius.circular(10.r),
         ),
         child: isLoading
@@ -1432,20 +1558,26 @@ class _StatusActionButton extends StatelessWidget {
                 children: [
                   Icon(nextStatusIcon, size: 18.w, color: Colors.white),
                   SizedBox(width: 8.w),
-                  Text(
-                    nextStatusLabel,
-                    style: TextStyle(
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                  Flexible(
+                    child: Text(
+                      nextStatusLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
-                  SizedBox(width: 8.w),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 16.w,
-                    color: Colors.white.withValues(alpha: 0.8),
-                  ),
+                  if (onTap != null) ...[
+                    SizedBox(width: 8.w),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 16.w,
+                      color: Colors.white.withValues(alpha: 0.8),
+                    ),
+                  ],
                 ],
               ),
       ),
@@ -1734,6 +1866,49 @@ class _CountdownSnackBarContentState extends State<_CountdownSnackBarContent> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _OrderFeaturePill extends StatelessWidget {
+  const _OrderFeaturePill({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.isDark,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.16 : 0.1),
+        borderRadius: BorderRadius.circular(8.r),
+        border: Border.all(color: color.withValues(alpha: 0.3), width: 0.7),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12.5.w, color: color),
+          SizedBox(width: 4.w),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5.sp,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

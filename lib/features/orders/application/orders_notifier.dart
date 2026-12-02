@@ -69,8 +69,14 @@ class OrdersState {
         case OrderStatusEnum.onTheWay:
           current.add(order);
           active.add(order);
-        case OrderStatusEnum.delivered:
         case OrderStatusEnum.restaurantDelivered:
+          if (order.isPickup || order.allowsAction('COMPLETED')) {
+            current.add(order);
+            active.add(order);
+          } else {
+            completed.add(order);
+          }
+        case OrderStatusEnum.delivered:
         case OrderStatusEnum.rejected:
         case OrderStatusEnum.cancelled:
           completed.add(order);
@@ -313,6 +319,15 @@ class OrdersNotifier extends Notifier<OrdersState> {
               newOrder.driverDispatchLeadMinutes ||
           oldOrder.readyAt != newOrder.readyAt ||
           oldOrder.fulfillmentType != newOrder.fulfillmentType ||
+          oldOrder.hasPendingChangeRequest != newOrder.hasPendingChangeRequest ||
+          oldOrder.pendingChangeRequest?.id !=
+              newOrder.pendingChangeRequest?.id ||
+          oldOrder.pendingChangeRequest?.status !=
+              newOrder.pendingChangeRequest?.status ||
+          oldOrder.attachments.length != newOrder.attachments.length ||
+          oldOrder.giftCardAmountApplied != newOrder.giftCardAmountApplied ||
+          oldOrder.cardAmountDue != newOrder.cardAmountDue ||
+          oldOrder.cashAmountDue != newOrder.cashAmountDue ||
           !_listEquals(oldOrder.allowedActions, newOrder.allowedActions) ||
           !_listEquals(
             oldOrder.allowedStatusOptions,
@@ -395,6 +410,13 @@ class OrdersNotifier extends Notifier<OrdersState> {
         !SessionLifecycle.instance.isAuthenticated(generation)) {
       return false;
     }
+    final existing = state.orders.where((o) => o.id == orderId).firstOrNull;
+    if (existing != null && existing.hasActiveChangeRequest) {
+      state = state.copyWith(
+        error: 'orders.changeRequestPendingAcceptBlocked'.tr,
+      );
+      return false;
+    }
     return _performOrderAction(
       orderId,
       () => _repository.acceptOrder(
@@ -421,15 +443,18 @@ class OrdersNotifier extends Notifier<OrdersState> {
     );
   }
 
-  /// Apply item-only changes before a pending order is accepted.
-  ///
-  /// The server owns validation, pricing, inventory reconciliation, and the
-  /// payment/status boundary. The request deliberately contains no customer,
-  /// address, payment, delivery-fee, or seller-total fields.
+  /// Submit live order item changes:
+  /// - Customer orders (or orders advertising `CHANGE_REQUEST`) route via
+  ///   `POST /api/seller/orders/{id}/change-requests/` requiring customer Accept/Cancel.
+  /// - Internal/manual orders without `CHANGE_REQUEST` fall back to direct `editOrderItems`.
   Future<bool> editPendingOrderItems(
     String orderId,
-    List<CartItem> items,
-  ) async {
+    List<CartItem> items, {
+    String? deliveryInstructions,
+    String? reasonCode,
+    String? reason,
+    bool allowOutOfStock = false,
+  }) async {
     final generation = SessionLifecycle.instance.generation;
     if (!ref.mounted ||
         !SessionLifecycle.instance.isAuthenticated(generation)) {
@@ -440,20 +465,78 @@ class OrdersNotifier extends Notifier<OrdersState> {
       return false;
     }
 
-    // Keep one key for the whole user action. The Dio retry interceptor
-    // replays timeout/connection failures with the same request body, and the
-    // reconciliation below prevents a second key from being generated when
-    // the final response is ambiguous.
+    final existing = state.orders.where((o) => o.id == orderId).firstOrNull;
+    final useChangeRequest =
+        existing == null ||
+        existing.allowsAction('CHANGE_REQUEST') ||
+        !existing.isManual;
+
     final idempotencyKey = const Uuid().v4();
     return _performOrderAction(
       orderId,
-      () => _repository.editOrderItems(
-        orderId,
-        items: items,
-        idempotencyKey: idempotencyKey,
-      ),
+      () => useChangeRequest
+          ? _repository.proposeOrderChangeRequest(
+              orderId,
+              items: items,
+              deliveryInstructions: deliveryInstructions,
+              reasonCode: reasonCode,
+              reason: reason,
+              idempotencyKey: idempotencyKey,
+            )
+          : _repository.editOrderItems(
+              orderId,
+              items: items,
+              idempotencyKey: idempotencyKey,
+              allowOutOfStock: allowOutOfStock,
+            ),
       fallbackError: 'orders.incoming.editItemsFailed'.tr,
       failureFallbackErrorKey: 'orders.incoming.editItemsFailed',
+      reconcileOnAmbiguousFailure: true,
+    );
+  }
+
+  /// Apply a pending change request on an unpaid cash order without waiting.
+  Future<bool> overrideChangeRequest(
+    String orderId,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    final generation = SessionLifecycle.instance.generation;
+    if (!ref.mounted ||
+        !SessionLifecycle.instance.isAuthenticated(generation)) {
+      return false;
+    }
+    return _performOrderAction(
+      orderId,
+      () => _repository.overrideChangeRequest(
+        orderId,
+        changeRequestId,
+        reason: reason,
+      ),
+      fallbackError: 'orders.changeRequest.overrideFailed'.tr,
+      reconcileOnAmbiguousFailure: true,
+    );
+  }
+
+  /// Discard a pending or awaiting-payment change request and keep original items.
+  Future<bool> cancelChangeRequest(
+    String orderId,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    final generation = SessionLifecycle.instance.generation;
+    if (!ref.mounted ||
+        !SessionLifecycle.instance.isAuthenticated(generation)) {
+      return false;
+    }
+    return _performOrderAction(
+      orderId,
+      () => _repository.cancelChangeRequest(
+        orderId,
+        changeRequestId,
+        reason: reason,
+      ),
+      fallbackError: 'orders.changeRequest.discardFailed'.tr,
       reconcileOnAmbiguousFailure: true,
     );
   }
@@ -881,6 +964,11 @@ class OrdersNotifier extends Notifier<OrdersState> {
     final order = getOrder(orderId);
     if (order == null) return false;
 
+    final primaryAction = getPrimaryAllowedAction(order);
+    if (primaryAction != null && primaryAction.status != null) {
+      return _updateStatus(orderId, primaryAction.normalizedValue);
+    }
+
     final nextStatus = getNextStatusForOrder(order);
     if (nextStatus == null) return false;
 
@@ -956,10 +1044,17 @@ class OrdersNotifier extends Notifier<OrdersState> {
 
     if (order.allowedActions.isNotEmpty) {
       // Prefer an available forward/domain action even if the backend's list
-      // happens to put a destructive action such as CANCELLED first.
-      const destructiveActions = {'REJECTED', 'CANCELLED'};
+      // happens to put destructive or live-edit actions first.
+      const nonPrimaryActions = {
+        'REJECTED',
+        'CANCELLED',
+        'EDIT',
+        'CHANGE_REQUEST',
+        'DISCARD_CHANGE_REQUEST',
+        'APPLY_CHANGE_OVERRIDE',
+      };
       for (final action in order.allowedActions) {
-        if (!destructiveActions.contains(action.normalizedValue)) {
+        if (!nonPrimaryActions.contains(action.normalizedValue)) {
           return action;
         }
       }
@@ -979,11 +1074,23 @@ class OrdersNotifier extends Notifier<OrdersState> {
       return const OrderAllowedAction(value: 'ACCEPTED');
     }
 
+    if (order.status == OrderStatusEnum.restaurantDelivered && order.isPickup) {
+      return const OrderAllowedAction(value: 'COMPLETED');
+    }
+
     final nextStatus = getNextStatusForOrder(order);
     if (nextStatus != null) {
       return OrderAllowedAction(value: _statusToApiString(nextStatus));
     }
     return null;
+  }
+
+  bool canAcceptOrder(OrderModel order) {
+    if (order.hasActiveChangeRequest) return false;
+    if (order.allowedActions.isNotEmpty) {
+      return order.allowsAction('ACCEPTED');
+    }
+    return order.status == OrderStatusEnum.pending;
   }
 
   bool canRejectOrder(OrderModel order) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/i18n/i18n.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/otp_screen.dart';
@@ -36,8 +37,10 @@ import '../../features/profile/presentation/screens/language_screen.dart';
 import '../../features/profile/presentation/screens/notifications_screen.dart';
 import '../../features/profile/presentation/screens/notification_settings_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../features/profile/presentation/screens/restaurant_settings_screen.dart';
 import '../../features/profile/presentation/screens/settings_screen.dart';
 import '../../features/earnings/presentation/screens/earnings_screen.dart';
+import '../../features/monthly_exports/presentation/monthly_exports_screen.dart';
 import '../../features/profile/presentation/screens/statistics_screen.dart';
 import '../../features/public_menu/presentation/screens/public_menu_screen.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
@@ -86,7 +89,10 @@ class AppRouter {
         return null;
       }
 
-      // Auth routes - allow direct access
+      // Auth routes - allow direct access (registration redirects to login)
+      if (currentPath == Routes.register) {
+        return Routes.login;
+      }
       if (isAuthRoute) {
         print('🟢 [Router] Auth route - allowing direct access');
         return null;
@@ -124,12 +130,14 @@ class AppRouter {
     routes: [
       GoRoute(
         path: Routes.addPromotion,
-        builder: (context, state) => const PromotionEditorScreen(),
+        builder: (context, state) =>
+            const MandatoryEmailGateWrapper(child: PromotionEditorScreen()),
       ),
       GoRoute(
         path: Routes.editPromotion,
-        builder: (context, state) =>
-            PromotionEditorScreen(promoId: state.pathParameters['promoId']),
+        builder: (context, state) => MandatoryEmailGateWrapper(
+          child: PromotionEditorScreen(promoId: state.pathParameters['promoId']),
+        ),
       ),
       // Splash screen
       GoRoute(
@@ -142,35 +150,43 @@ class AppRouter {
       GoRoute(
         path: Routes.addCoupon,
         name: Routes.addCouponName,
-        builder: (context, state) => const AddEditCouponScreen(),
+        builder: (context, state) =>
+            const MandatoryEmailGateWrapper(child: AddEditCouponScreen()),
       ),
       GoRoute(
         path: Routes.editCoupon,
         name: Routes.editCouponName,
         builder: (context, state) {
           final couponId = state.pathParameters['couponId']!;
-          return AddEditCouponScreen(couponId: couponId);
+          return MandatoryEmailGateWrapper(
+            child: AddEditCouponScreen(couponId: couponId),
+          );
         },
       ),
 
       GoRoute(
         path: Routes.addRescueDeal,
-        builder: (context, state) =>
-            const RescueTheme(child: RescueDealEditorScreen()),
+        builder: (context, state) => const MandatoryEmailGateWrapper(
+          child: RescueTheme(child: RescueDealEditorScreen()),
+        ),
       ),
       GoRoute(
         path: Routes.editRescueDeal,
-        builder: (context, state) => RescueTheme(
-          child: RescueDealEditorScreen(
-            dealId: state.pathParameters['dealId']!,
+        builder: (context, state) => MandatoryEmailGateWrapper(
+          child: RescueTheme(
+            child: RescueDealEditorScreen(
+              dealId: state.pathParameters['dealId']!,
+            ),
           ),
         ),
       ),
       GoRoute(
         path: Routes.rescueDealDetails,
-        builder: (context, state) => RescueTheme(
-          child: RescueDealDetailsScreen(
-            dealId: state.pathParameters['dealId']!,
+        builder: (context, state) => MandatoryEmailGateWrapper(
+          child: RescueTheme(
+            child: RescueDealDetailsScreen(
+              dealId: state.pathParameters['dealId']!,
+            ),
           ),
         ),
       ),
@@ -211,7 +227,8 @@ class AppRouter {
       GoRoute(
         path: Routes.pendingReview,
         name: Routes.pendingReviewName,
-        builder: (context, state) => const PendingReviewScreen(),
+        builder: (context, state) =>
+            const MandatoryEmailGateWrapper(child: PendingReviewScreen()),
       ),
 
       // Standalone knowledge base (outside shell, for pending review)
@@ -225,7 +242,8 @@ class AppRouter {
       GoRoute(
         path: Routes.restaurantSelection,
         name: Routes.restaurantSelectionName,
-        builder: (context, state) => const RestaurantSelectionScreen(),
+        builder: (context, state) =>
+            const MandatoryEmailGateWrapper(child: RestaurantSelectionScreen()),
       ),
 
       // Public menu (outside shell - no authentication required)
@@ -247,7 +265,7 @@ class AppRouter {
           // The profile-prefixed routes below remain available for the
           // existing settings navigation.
           GoRoute(
-            path: 'notifications',
+            path: Routes.notificationsCenter,
             name: Routes.notificationsCenterName,
             builder: (context, state) => const NotificationsScreen(),
           ),
@@ -283,6 +301,9 @@ class AppRouter {
               child: OrdersScreen(
                 initialTab: OrdersScreenTab.fromQueryParam(
                   state.uri.queryParameters['tab'],
+                ),
+                initialFilter: CurrentOrdersFilter.fromQueryParam(
+                  state.uri.queryParameters['filter'],
                 ),
               ),
             ),
@@ -364,7 +385,7 @@ class AppRouter {
               GoRoute(
                 path: 'restaurant',
                 name: Routes.restaurantSettingsName,
-                builder: (context, state) => const EditProfileScreen(),
+                builder: (context, state) => const RestaurantSettingsScreen(),
               ),
               GoRoute(
                 path: 'promotions',
@@ -385,6 +406,11 @@ class AppRouter {
                 path: 'earnings',
                 name: Routes.earningsName,
                 builder: (context, state) => const EarningsScreen(),
+              ),
+              GoRoute(
+                path: 'monthly-exports',
+                name: Routes.monthlyExportsName,
+                builder: (context, state) => const MonthlyExportsScreen(),
               ),
               GoRoute(
                 path: 'statistics',
@@ -472,15 +498,15 @@ class AppRouter {
             const Icon(Icons.error_outline, size: 64, color: Colors.red),
             const SizedBox(height: 16),
             Text(
-              'Page not found',
+              'errors.pageNotFound'.tr,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
-            Text(state.error?.message ?? 'Unknown error'),
+            Text(state.error?.message ?? 'errors.unknown'.tr),
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () => context.go(Routes.home),
-              child: const Text('Go Home'),
+              child: Text('common.goHome'.tr),
             ),
           ],
         ),

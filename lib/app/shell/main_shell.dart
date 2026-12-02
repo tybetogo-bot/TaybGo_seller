@@ -6,15 +6,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/constants.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/navigation/notification_router.dart';
 import '../../core/responsive/responsive.dart';
 import '../../core/services/location_permission_service.dart';
 import '../../core/services/push_notification_service.dart';
 import '../../core/services/session_lifecycle.dart';
 import '../../core/theme/theme.dart';
+import '../../features/auth/application/auth_state.dart';
+import '../../features/menu/application/menu_notifier.dart';
 import '../../features/notifications/application/notifications_notifier.dart';
 import '../../features/orders/application/orders_notifier.dart';
 import '../../features/orders/presentation/widgets/incoming_order_alert.dart';
+import '../../features/profile/application/user_profile_notifier.dart';
+import '../../features/restaurant/application/restaurant_state.dart';
+import '../../features/restaurant/data/models/restaurant_model.dart';
 import '../../features/tour/utils/tour_keys.dart';
 import '../../shared/widgets/location_warning_banner.dart';
 import '../router/routes.dart';
@@ -41,11 +48,15 @@ class _MainShellState extends ConsumerState<MainShell>
   bool get _current =>
       mounted && SessionLifecycle.instance.isAuthenticated(_generation);
   late final void Function(RemoteMessage message) _foregroundMessageHandler;
+  late final NotificationsPollingNotifier _notificationsPollingNotifier;
 
   @override
   void initState() {
     super.initState();
     _generation = SessionLifecycle.instance.generation;
+    _notificationsPollingNotifier = ref.read(
+      notificationsPollingProvider.notifier,
+    );
     WidgetsBinding.instance.addObserver(this);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -62,18 +73,29 @@ class _MainShellState extends ConsumerState<MainShell>
           ?.toString()
           .trim()
           .toLowerCase();
-      if (notificationType == 'support_message_from_staff' ||
-          notificationType == 'support_ticket_updated') {
+      final isSupport =
+          notificationType == 'support_message_from_staff' ||
+          notificationType == 'support_ticket_updated';
+      final isOrderChange =
+          notificationType != null &&
+          notificationType.replaceAll('-', '_').startsWith('order_change');
+      final isZeroStock =
+          shouldRefreshMenuForNotificationType(notificationType);
+      final isMonthlyExport =
+          notificationType != null &&
+          notificationType.replaceAll('-', '_').startsWith('monthly_export');
+
+      if (isSupport || isOrderChange || isZeroStock || isMonthlyExport) {
         _showSupportNotificationBanner(message);
       }
 
-      if (notificationType == 'new_order' ||
-          notificationType == 'new-order' ||
-          notificationType == 'order_created' ||
-          notificationType == 'order-created') {
+      if (shouldRefreshOrdersForNotificationType(notificationType)) {
         // The alert host compares the refreshed snapshot with its baseline, so
         // only a genuinely new pending order opens the full-screen experience.
         unawaited(ref.read(ordersProvider.notifier).refreshOrders());
+      }
+      if (isZeroStock) {
+        unawaited(ref.read(menuProvider.notifier).refresh());
       }
     };
     PushNotificationService.instance.onForegroundMessage =
@@ -139,26 +161,16 @@ class _MainShellState extends ConsumerState<MainShell>
 
   void _openNotificationTarget(Map<String, dynamic> data) {
     if (!_current) return;
-    final notificationType = data['type']?.toString().trim().toLowerCase();
-    final ticketId = _asInt(data['ticket_id'] ?? data['ticketId']);
-    final messageId = _asInt(data['message_id'] ?? data['messageId']);
-
-    if ((notificationType == 'support_message_from_staff' ||
-            notificationType == 'support_ticket_updated') &&
-        ticketId != null) {
-      context.go(
-        Routes.supportTicketDetailNotificationPath(
-          ticketId.toString(),
-          messageId: messageId,
-        ),
-      );
-      unawaited(
-        ref.read(notificationsProvider.notifier).markPushTargetAsRead(data),
-      );
-      return;
-    }
-
-    context.go(Routes.notifications);
+    navigateFromSellerNotification(
+      context,
+      ref,
+      data,
+      push: false,
+      preferNotificationSupportRoute: true,
+    );
+    unawaited(
+      ref.read(notificationsProvider.notifier).markPushTargetAsRead(data),
+    );
   }
 
   Future<void> _requestLocationPermissionAfterLogin() async {
@@ -191,7 +203,7 @@ class _MainShellState extends ConsumerState<MainShell>
       PushNotificationService.instance.onForegroundMessage = null;
     }
     WidgetsBinding.instance.removeObserver(this);
-    ref.read(notificationsPollingProvider.notifier).stop();
+    _notificationsPollingNotifier.stop();
     super.dispose();
   }
 
@@ -252,14 +264,228 @@ class _MainShellState extends ConsumerState<MainShell>
             bottomNavigationBar: const AppBottomNavBar(),
           );
 
-    return IncomingOrderAlertHost(child: shell);
+    return IncomingOrderAlertHost(
+      child: MandatoryEmailGateWrapper(child: shell),
+    );
   }
 }
 
-int? _asInt(dynamic value) {
-  if (value is int) return value;
-  if (value is num) return value.toInt();
-  return int.tryParse(value?.toString() ?? '');
+/// Enforces the mandatory email capture overlay across authenticated routes.
+class MandatoryEmailGateWrapper extends ConsumerWidget {
+  const MandatoryEmailGateWrapper({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final needsEmail = ref.watch(
+      userProfileProvider.select((state) => state.profile?.needsEmail == true),
+    );
+
+    return Stack(
+      children: [child, if (needsEmail) const MandatoryEmailGateOverlay()],
+    );
+  }
+}
+
+@visibleForTesting
+class MandatoryEmailGateOverlay extends ConsumerStatefulWidget {
+  const MandatoryEmailGateOverlay({super.key});
+
+  @override
+  ConsumerState<MandatoryEmailGateOverlay> createState() =>
+      _MandatoryEmailGateOverlayState();
+}
+
+class _MandatoryEmailGateOverlayState
+    extends ConsumerState<MandatoryEmailGateOverlay> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  bool _submitting = false;
+  bool _loggingOut = false;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _logout() async {
+    if (_submitting || _loggingOut) return;
+    setState(() => _loggingOut = true);
+    try {
+      await ref.read(authProvider.notifier).logout();
+      if (mounted) {
+        GoRouter.maybeOf(context)?.go(Routes.login);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loggingOut = false);
+      }
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    if (!_formKey.currentState!.validate()) return;
+    final normalized = ValidationPatterns.normalizeEmail(_emailController.text);
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+    });
+    final ok = await ref
+        .read(userProfileProvider.notifier)
+        .updateProfile(email: normalized);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() {
+        _submitting = false;
+        _errorText =
+            ref.read(userProfileProvider).error ?? 'validation.invalidEmail'.tr;
+      });
+      return;
+    }
+    setState(() => _submitting = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return PopScope(
+      canPop: false,
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.6),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(
+                top: 16.h,
+                bottom: 16.h + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 420.w),
+                child: Card(
+                  margin: EdgeInsets.symmetric(horizontal: 20.w),
+                  color: isDark ? DarkColors.surface : LightColors.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18.r),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(20.w),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Icon(
+                            Icons.mark_email_unread_outlined,
+                            size: 36.w,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          SizedBox(height: 12.h),
+                          Text(
+                            'auth.emailGateTitle'.tr,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 18.sp,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? DarkColors.textPrimary
+                                  : LightColors.textPrimary,
+                            ),
+                          ),
+                          SizedBox(height: 6.h),
+                          Text(
+                            'auth.emailGateSubtitle'.tr,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13.sp,
+                              color: isDark
+                                  ? DarkColors.textSecondary
+                                  : LightColors.textSecondary,
+                            ),
+                          ),
+                          SizedBox(height: 16.h),
+                          TextFormField(
+                            key: const Key('seller-email-gate-input'),
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            autocorrect: false,
+                            decoration: InputDecoration(
+                              labelText: 'auth.email'.tr,
+                              border: const OutlineInputBorder(),
+                              prefixIcon: const Icon(Icons.email_outlined),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'validation.required'.tr;
+                              }
+                              final normalized =
+                                  ValidationPatterns.normalizeEmail(value);
+                              if (!ValidationPatterns.email.hasMatch(
+                                normalized,
+                              )) {
+                                return 'validation.invalidEmail'.tr;
+                              }
+                              return null;
+                            },
+                          ),
+                          if (_errorText != null) ...[
+                            SizedBox(height: 8.h),
+                            Text(
+                              _errorText!,
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ],
+                          SizedBox(height: 16.h),
+                          FilledButton(
+                            key: const Key('seller-email-gate-submit'),
+                            onPressed: (_submitting || _loggingOut)
+                                ? null
+                                : _submit,
+                            child: _submitting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text('common.save'.tr),
+                          ),
+                          SizedBox(height: 8.h),
+                          TextButton(
+                            key: const Key('seller-email-gate-logout'),
+                            onPressed: (_submitting || _loggingOut)
+                                ? null
+                                : _logout,
+                            child: _loggingOut
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text('pendingReview.logout'.tr),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Top-level destinations shown in both the bottom nav and side rail.
@@ -327,8 +553,10 @@ class AppBottomNavBar extends ConsumerWidget {
     final isDark = theme.brightness == Brightness.dark;
     final location = GoRouterState.of(context).uri.toString();
 
-    // Watch translations to rebuild when locale changes
+    // Watch translations and store type to rebuild when locale or store changes
     ref.watch(translationsLoadedProvider);
+    final isGeneralMarket =
+        ref.watch(selectedRestaurantProvider)?.isGeneralMarket == true;
 
     return Container(
       decoration: BoxDecoration(
@@ -346,9 +574,15 @@ class AppBottomNavBar extends ConsumerWidget {
               for (final d in _destinations)
                 _NavItem(
                   key: d.tourKey,
-                  icon: d.iconData,
-                  activeIcon: d.activeIconData,
-                  label: d.labelKey.tr,
+                  icon: (d.route == Routes.menu && isGeneralMarket)
+                      ? Icons.inventory_2_outlined
+                      : d.iconData,
+                  activeIcon: (d.route == Routes.menu && isGeneralMarket)
+                      ? Icons.inventory_2_rounded
+                      : d.activeIconData,
+                  label: (d.route == Routes.menu && isGeneralMarket)
+                      ? 'navigation.catalog'.tr
+                      : d.labelKey.tr,
                   isSelected: location.startsWith(d.route),
                   onTap: () => context.go(d.route),
                 ),
@@ -376,8 +610,10 @@ class _AppNavigationRail extends ConsumerWidget {
     final location = GoRouterState.of(context).uri.toString();
     final selectedIndex = _selectedDestinationIndex(location);
 
-    // Watch translations to rebuild when locale changes
+    // Watch translations and store type to rebuild when locale or store changes
     ref.watch(translationsLoadedProvider);
+    final isGeneralMarket =
+        ref.watch(selectedRestaurantProvider)?.isGeneralMarket == true;
 
     final background = isDark
         ? DarkColors.bottomNavBackground
@@ -420,9 +656,22 @@ class _AppNavigationRail extends ConsumerWidget {
           destinations: [
             for (final d in _destinations)
               NavigationRailDestination(
-                icon: Icon(d.iconData, key: d.tourKey),
-                selectedIcon: Icon(d.activeIconData),
-                label: Text(d.labelKey.tr),
+                icon: Icon(
+                  (d.route == Routes.menu && isGeneralMarket)
+                      ? Icons.inventory_2_outlined
+                      : d.iconData,
+                  key: d.tourKey,
+                ),
+                selectedIcon: Icon(
+                  (d.route == Routes.menu && isGeneralMarket)
+                      ? Icons.inventory_2_rounded
+                      : d.activeIconData,
+                ),
+                label: Text(
+                  (d.route == Routes.menu && isGeneralMarket)
+                      ? 'navigation.catalog'.tr
+                      : d.labelKey.tr,
+                ),
               ),
           ],
         ),

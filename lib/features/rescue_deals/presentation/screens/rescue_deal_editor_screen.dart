@@ -87,7 +87,7 @@ class _RescueDealEditorScreenState
         if (!_current) return;
         setState(() {
           _items = items
-              .where((item) => item.isAvailable && item.price > 0)
+              .where((item) => item.effectiveAvailability && item.price > 0)
               .toList();
           _loaded = true;
           _loading = false;
@@ -955,7 +955,11 @@ class _MenuPickerState extends ConsumerState<_MenuPicker> {
                           TranslationService.instance.currentLanguage,
                         ),
                       ),
-                      subtitle: Text(rescuePrice((item.price * 100).round())),
+                      subtitle: Text(
+                        item.stockQuantity == null
+                            ? rescuePrice((item.price * 100).round())
+                            : '${rescuePrice((item.price * 100).round())} · ${'menu.stockLeft'.trParams({'count': '${item.stockQuantity}'})}',
+                      ),
                       onTap: () => Navigator.pop(context, item),
                     );
                   },

@@ -18,6 +18,7 @@ import '../../../orders/application/orders_notifier.dart';
 import '../../../orders/data/models/order_model.dart';
 import '../../../orders/presentation/widgets/animated_order_card.dart';
 import '../../../restaurant/application/restaurant_state.dart';
+import '../../../restaurant/data/models/restaurant_model.dart';
 
 /// Home screen - Manager Dashboard
 class HomeScreen extends ConsumerStatefulWidget {
@@ -31,6 +32,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver {
   OrderStatusEnum? _newOrdersStatusFilter;
   Timer? _refreshCountdownTimer;
+  OrdersPollingNotifier? _ordersPollingNotifier;
 
   @override
   void initState() {
@@ -44,7 +46,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void _startHomeOrdersPolling() {
     if (!mounted) return;
 
-    ref.read(ordersPollingProvider.notifier).start();
+    _ordersPollingNotifier ??= ref.read(ordersPollingProvider.notifier);
+    _ordersPollingNotifier!.start();
     _refreshCountdownTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -53,7 +56,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void _stopHomeOrdersPolling() {
     _refreshCountdownTimer?.cancel();
     _refreshCountdownTimer = null;
-    ref.read(ordersPollingProvider.notifier).stop();
+    _ordersPollingNotifier?.stop();
   }
 
   @override
@@ -102,7 +105,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               order.status == OrderStatusEnum.pending ||
               order.status == OrderStatusEnum.accepted ||
               order.status == OrderStatusEnum.searchingForDriver ||
-              order.status == OrderStatusEnum.driverNotificationSent,
+              order.status == OrderStatusEnum.driverNotificationSent ||
+              order.isReadyForPickupActive,
         )
         .toList();
     final expiredOrders = ordersState.expiredOrders;
@@ -122,6 +126,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     // Use restaurant stats from API if available, fallback to calculated values
     final selectedRestaurant = ref.watch(selectedRestaurantProvider);
+    final isGeneralMarket = selectedRestaurant?.isGeneralMarket == true;
+    final activePickupCount = ordersState.currentOrders
+        .where((o) => o.isPickup)
+        .length;
     final todayStats = selectedRestaurant?.todayStats;
 
     // Cache DateTime.now() to avoid multiple allocations
@@ -132,11 +140,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       totalOrdersToday = todayStats.totalOrders;
     } else {
       // Fallback calculation - only done when API stats unavailable
-      final today = DateTime.now().day;
+      final now = DateTime.now();
       var total = 0.0;
       var count = 0;
       for (final o in ordersState.orders) {
-        if (o.createdAt.day == today) {
+        final localCreated = o.createdAt.toLocal();
+        if (localCreated.year == now.year &&
+            localCreated.month == now.month &&
+            localCreated.day == now.day) {
           total += o.total;
           count++;
         }
@@ -190,6 +201,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
+                                if (selectedRestaurant != null) ...[
+                                  SizedBox(height: 6.h),
+                                  GestureDetector(
+                                    onTap: () =>
+                                        context.push(Routes.restaurantSettings),
+                                    child: Wrap(
+                                      spacing: 6.w,
+                                      runSpacing: 6.h,
+                                      children: [
+                                        _HeaderStorePill(
+                                          icon: isGeneralMarket
+                                              ? Icons
+                                                    .local_grocery_store_outlined
+                                              : Icons.storefront_outlined,
+                                          label: isGeneralMarket
+                                              ? 'store.typeGeneralMarket'.tr
+                                              : 'store.typeRestaurant'.tr,
+                                          isDark: isDark,
+                                          highlight: isGeneralMarket,
+                                          primaryColor: primaryColor,
+                                        ),
+                                        if (selectedRestaurant.minimumOrder > 0)
+                                          _HeaderStorePill(
+                                            icon: Icons.shopping_bag_outlined,
+                                            label: 'home.minOrderBadge'.trParams({
+                                              'amount': selectedRestaurant
+                                                  .minimumOrder
+                                                  .toStringAsFixed(2),
+                                            }),
+                                            isDark: isDark,
+                                            highlight: false,
+                                            primaryColor: primaryColor,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                                 if (pollingState.isEnabled &&
                                     (pollingState.isSyncing ||
                                         secondsUntilRefresh != null)) ...[
@@ -278,6 +326,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               onTap: () =>
                                   context.go(Routes.ordersPath(tab: 'expired')),
                             ),
+                          if (activePickupCount > 0)
+                            _CompactAction(
+                              icon: Icons.storefront_rounded,
+                              label:
+                                  '${'orders.filterPickup'.tr} ($activePickupCount)',
+                              isDark: isDark,
+                              accentColor: AppColors.info,
+                              onTap: () => context.go(
+                                Routes.ordersPath(
+                                  tab: 'current',
+                                  filter: 'pickup',
+                                ),
+                              ),
+                            ),
+                          _CompactAction(
+                            icon: Icons.picture_as_pdf_outlined,
+                            label: 'monthlyExports.title'.tr,
+                            isDark: isDark,
+                            onTap: () => context.push(Routes.monthlyExports),
+                          ),
                           _CompactAction(
                             icon: Icons.support_agent_outlined,
                             label: 'support.title'.tr,
@@ -796,6 +864,65 @@ class _NotificationIconButton extends ConsumerWidget {
           ? 'notifications.unreadCount'.trParams({'count': '$unreadCount'})
           : 'notifications.noUnread'.tr,
       onPressed: () => context.push(Routes.notifications),
+    );
+  }
+}
+
+class _HeaderStorePill extends StatelessWidget {
+  const _HeaderStorePill({
+    required this.icon,
+    required this.label,
+    required this.isDark,
+    required this.highlight,
+    required this.primaryColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool isDark;
+  final bool highlight;
+  final Color primaryColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = highlight
+        ? primaryColor
+        : (isDark ? DarkColors.textSecondary : LightColors.textSecondary);
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.5.h),
+      decoration: BoxDecoration(
+        color: highlight
+            ? primaryColor.withValues(alpha: isDark ? 0.16 : 0.1)
+            : (isDark ? DarkColors.surface : LightColors.backgroundSecondary),
+        borderRadius: BorderRadius.circular(8.r),
+        border: Border.all(
+          color: highlight
+              ? primaryColor.withValues(alpha: 0.3)
+              : (isDark ? DarkColors.border : LightColors.border).withValues(
+                  alpha: 0.65,
+                ),
+          width: 0.7,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12.w, color: fg),
+          SizedBox(width: 4.w),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.sp,
+                fontWeight: highlight ? FontWeight.w600 : FontWeight.w500,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

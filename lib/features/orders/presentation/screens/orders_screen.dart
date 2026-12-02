@@ -10,6 +10,8 @@ import '../../../../core/i18n/i18n.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../profile/application/user_profile_notifier.dart';
+import '../../../restaurant/application/restaurant_state.dart';
+import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../../tour/application/tour_notifier.dart';
 import '../../../tour/utils/tour_keys.dart';
 import '../../application/orders_notifier.dart';
@@ -34,15 +36,43 @@ enum OrdersScreenTab {
   }
 }
 
-enum CurrentOrdersFilter { newOnly, activeOnly, all }
+enum CurrentOrdersFilter {
+  newOnly,
+  activeOnly,
+  pickupOnly,
+  withAttachments,
+  all;
+
+  static CurrentOrdersFilter? fromQueryParam(String? value) {
+    switch (value?.trim().toLowerCase()) {
+      case 'pickup':
+        return CurrentOrdersFilter.pickupOnly;
+      case 'attachments':
+        return CurrentOrdersFilter.withAttachments;
+      case 'new':
+        return CurrentOrdersFilter.newOnly;
+      case 'active':
+        return CurrentOrdersFilter.activeOnly;
+      case 'all':
+        return CurrentOrdersFilter.all;
+      default:
+        return null;
+    }
+  }
+}
 
 enum DoneOrdersFilter { all, rejected }
 
 /// Orders screen
 class OrdersScreen extends ConsumerStatefulWidget {
-  const OrdersScreen({super.key, this.initialTab = OrdersScreenTab.current});
+  const OrdersScreen({
+    super.key,
+    this.initialTab = OrdersScreenTab.current,
+    this.initialFilter,
+  });
 
   final OrdersScreenTab initialTab;
+  final CurrentOrdersFilter? initialFilter;
 
   @override
   ConsumerState<OrdersScreen> createState() => _OrdersScreenState();
@@ -68,6 +98,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
       vsync: this,
       initialIndex: widget.initialTab.index,
     );
+    _currentOrdersFilter = widget.initialFilter ?? CurrentOrdersFilter.all;
     WidgetsBinding.instance.addObserver(this);
 
     // Start polling when screen is initialized (skip during tour)
@@ -94,6 +125,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
     if (oldWidget.initialTab != widget.initialTab &&
         _tabController.index != widget.initialTab.index) {
       _tabController.animateTo(widget.initialTab.index);
+    }
+    if (widget.initialFilter != null &&
+        widget.initialFilter != oldWidget.initialFilter &&
+        _currentOrdersFilter != widget.initialFilter) {
+      setState(() => _currentOrdersFilter = widget.initialFilter!);
     }
   }
 
@@ -137,6 +173,13 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
   @override
   Widget build(BuildContext context) {
     ref.watch(translationsLoadedProvider);
+    ref.listen<String?>(selectedRestaurantIdProvider, (prev, next) {
+      if (prev != next &&
+          _currentOrdersFilter != CurrentOrdersFilter.all &&
+          mounted) {
+        setState(() => _currentOrdersFilter = CurrentOrdersFilter.all);
+      }
+    });
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).colorScheme.primary;
     final ordersState = ref.watch(ordersProvider);
@@ -152,14 +195,26 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
       'error=${ordersState.error}',
     );
 
+    final isGeneralMarket =
+        ref.watch(selectedRestaurantProvider)?.isGeneralMarket == true;
+    final pickupOrders = ordersState.currentOrders
+        .where((order) => order.isPickup)
+        .toList();
+    final attachmentOrders = ordersState.currentOrders
+        .where((order) => order.hasAttachments)
+        .toList();
     final filteredCurrentOrders = switch (_currentOrdersFilter) {
       CurrentOrdersFilter.newOnly => ordersState.pendingOrders,
       CurrentOrdersFilter.activeOnly => ordersState.activeOrders,
+      CurrentOrdersFilter.pickupOnly => pickupOrders,
+      CurrentOrdersFilter.withAttachments => attachmentOrders,
       CurrentOrdersFilter.all => ordersState.currentOrders,
     };
     final currentEmptyMessage = switch (_currentOrdersFilter) {
       CurrentOrdersFilter.newOnly => 'orders.noPendingOrders'.tr,
       CurrentOrdersFilter.activeOnly => 'orders.noActiveOrders'.tr,
+      CurrentOrdersFilter.pickupOnly => 'orders.noPickupOrders'.tr,
+      CurrentOrdersFilter.withAttachments => 'orders.noAttachmentOrders'.tr,
       CurrentOrdersFilter.all => 'orders.noCurrentOrders'.tr,
     };
     final filteredDoneOrders = switch (_doneOrdersFilter) {
@@ -354,6 +409,13 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
                             onFilterSelected: (filter) {
                               setState(() => _currentOrdersFilter = filter);
                             },
+                            showPickupFilter:
+                                isGeneralMarket ||
+                                pickupOrders.isNotEmpty ||
+                                _currentOrdersFilter ==
+                                    CurrentOrdersFilter.pickupOnly,
+                            pickupCount: pickupOrders.length,
+                            attachmentsCount: attachmentOrders.length,
                             isDark: isDark,
                             emptyMessage: ordersState.searchQuery.isNotEmpty
                                 ? 'orders.noSearchResults'.tr
@@ -394,6 +456,9 @@ class _CurrentOrdersTab extends StatelessWidget {
     required this.orders,
     required this.selectedFilter,
     required this.onFilterSelected,
+    required this.showPickupFilter,
+    required this.pickupCount,
+    required this.attachmentsCount,
     required this.isDark,
     required this.emptyMessage,
   });
@@ -401,6 +466,9 @@ class _CurrentOrdersTab extends StatelessWidget {
   final List<OrderModel> orders;
   final CurrentOrdersFilter selectedFilter;
   final ValueChanged<CurrentOrdersFilter> onFilterSelected;
+  final bool showPickupFilter;
+  final int pickupCount;
+  final int attachmentsCount;
   final bool isDark;
   final String emptyMessage;
 
@@ -414,34 +482,67 @@ class _CurrentOrdersTab extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 8.h),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Wrap(
-              spacing: 8.w,
-              runSpacing: 8.h,
-              children: [
-                _FilterChip(
-                  label: 'orders.new'.tr,
-                  isSelected: selectedFilter == CurrentOrdersFilter.newOnly,
-                  isDark: isDark,
-                  primaryColor: primaryColor,
-                  onSelected: () =>
-                      onFilterSelected(CurrentOrdersFilter.newOnly),
-                ),
-                _FilterChip(
-                  label: 'orders.active'.tr,
-                  isSelected: selectedFilter == CurrentOrdersFilter.activeOnly,
-                  isDark: isDark,
-                  primaryColor: primaryColor,
-                  onSelected: () =>
-                      onFilterSelected(CurrentOrdersFilter.activeOnly),
-                ),
-                _FilterChip(
-                  label: 'orders.all'.tr,
-                  isSelected: selectedFilter == CurrentOrdersFilter.all,
-                  isDark: isDark,
-                  primaryColor: primaryColor,
-                  onSelected: () => onFilterSelected(CurrentOrdersFilter.all),
-                ),
-              ],
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _FilterChip(
+                    label: 'orders.new'.tr,
+                    isSelected: selectedFilter == CurrentOrdersFilter.newOnly,
+                    isDark: isDark,
+                    primaryColor: primaryColor,
+                    onSelected: () =>
+                        onFilterSelected(CurrentOrdersFilter.newOnly),
+                  ),
+                  SizedBox(width: 8.w),
+                  _FilterChip(
+                    label: 'orders.active'.tr,
+                    isSelected:
+                        selectedFilter == CurrentOrdersFilter.activeOnly,
+                    isDark: isDark,
+                    primaryColor: primaryColor,
+                    onSelected: () =>
+                        onFilterSelected(CurrentOrdersFilter.activeOnly),
+                  ),
+                  if (showPickupFilter) ...[
+                    SizedBox(width: 8.w),
+                    _FilterChip(
+                      label: pickupCount > 0
+                          ? '${'orders.filterPickup'.tr} ($pickupCount)'
+                          : 'orders.filterPickup'.tr,
+                      isSelected:
+                          selectedFilter == CurrentOrdersFilter.pickupOnly,
+                      isDark: isDark,
+                      primaryColor: AppColors.info,
+                      onSelected: () =>
+                          onFilterSelected(CurrentOrdersFilter.pickupOnly),
+                    ),
+                  ],
+                  if (attachmentsCount > 0 ||
+                      selectedFilter == CurrentOrdersFilter.withAttachments) ...[
+                    SizedBox(width: 8.w),
+                    _FilterChip(
+                      label: attachmentsCount > 0
+                          ? '${'orders.filterAttachments'.tr} ($attachmentsCount)'
+                          : 'orders.filterAttachments'.tr,
+                      isSelected:
+                          selectedFilter == CurrentOrdersFilter.withAttachments,
+                      isDark: isDark,
+                      primaryColor: primaryColor,
+                      onSelected: () =>
+                          onFilterSelected(CurrentOrdersFilter.withAttachments),
+                    ),
+                  ],
+                  SizedBox(width: 8.w),
+                  _FilterChip(
+                    label: 'orders.all'.tr,
+                    isSelected: selectedFilter == CurrentOrdersFilter.all,
+                    isDark: isDark,
+                    primaryColor: primaryColor,
+                    onSelected: () => onFilterSelected(CurrentOrdersFilter.all),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

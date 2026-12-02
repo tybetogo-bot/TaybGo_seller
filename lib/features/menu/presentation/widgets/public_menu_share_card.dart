@@ -67,7 +67,7 @@ class PublicMenuShareCard extends StatelessWidget {
             ),
           ),
           subtitle: Text(
-            'Tap to view QR code and link',
+            'menuShare.tapToView'.tr,
             style: TextStyle(
               fontSize: 12.sp,
               color: isDark
@@ -136,7 +136,7 @@ class PublicMenuShareCard extends StatelessWidget {
                         onPressed: () => _copyToClipboard(context),
                         icon: Icon(Icons.copy, size: 16.sp),
                         label: Text(
-                          'Copy',
+                          'menuShare.copy'.tr,
                           style: TextStyle(fontSize: 13.sp),
                         ),
                         style: OutlinedButton.styleFrom(
@@ -150,7 +150,7 @@ class PublicMenuShareCard extends StatelessWidget {
                         onPressed: () => _previewMenu(context),
                         icon: Icon(Icons.open_in_new, size: 16.sp),
                         label: Text(
-                          'Preview',
+                          'menuShare.preview'.tr,
                           style: TextStyle(fontSize: 13.sp),
                         ),
                         style: ElevatedButton.styleFrom(

@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/config/constants.dart';
 import '../../../../core/i18n/i18n.dart';
 import '../../../../core/network/user_api.dart';
 import '../../../../core/responsive/responsive.dart';
@@ -15,6 +15,7 @@ import '../../../menu/presentation/widgets/image_picker_widget.dart';
 import '../../../restaurant/application/restaurant_state.dart';
 import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../application/user_profile_notifier.dart';
+import '../widgets/store_type_selector.dart';
 
 /// Unified seller and restaurant edit page.
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -31,6 +32,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _birthdateController = TextEditingController();
   final _restaurantNameController = TextEditingController();
   final _restaurantPhoneController = TextEditingController();
+  final _minOrderController = TextEditingController(text: '0.00');
   final Map<String, List<_WorkHourDraft>> _workHourDrafts = {};
 
   bool _isInitialized = false;
@@ -42,6 +44,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   String? _workHoursError;
   DateTime? _selectedBirthdate;
   bool _deliveryEnabled = false;
+  String _storeType = 'RESTAURANT';
+  bool _hasUserEditedRestaurant = false;
+  bool _isSyncingForm = false;
 
   static const List<String> _weekdayKeys = [
     'monday',
@@ -56,13 +61,38 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   static final DateTime _referenceMonday = DateTime(2024, 1, 1);
 
   @override
+  void initState() {
+    super.initState();
+    _minOrderController.addListener(_markRestaurantEdited);
+    _restaurantNameController.addListener(_markRestaurantEdited);
+    _restaurantPhoneController.addListener(_markRestaurantEdited);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final selected = ref.read(selectedRestaurantProvider);
+      if (selected != null) {
+        ref.read(restaurantProvider.notifier).fetchRestaurantById(selected.id);
+      }
+    });
+  }
+
+  void _markRestaurantEdited() {
+    if (!_isSyncingForm) {
+      _hasUserEditedRestaurant = true;
+    }
+  }
+
+  @override
   void dispose() {
+    _minOrderController.removeListener(_markRestaurantEdited);
+    _restaurantNameController.removeListener(_markRestaurantEdited);
+    _restaurantPhoneController.removeListener(_markRestaurantEdited);
     _sellerNameController.dispose();
     _sellerPhoneController.dispose();
     _emailController.dispose();
     _birthdateController.dispose();
     _restaurantNameController.dispose();
     _restaurantPhoneController.dispose();
+    _minOrderController.dispose();
     _disposeWorkHourDrafts();
     super.dispose();
   }
@@ -102,6 +132,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         sellerProfile: sellerProfile,
         restaurant: selectedRestaurant,
       );
+    }
+
+    if (_isInitialized &&
+        !_hasUserEditedRestaurant &&
+        !_isSaving &&
+        selectedRestaurant != null &&
+        selectedRestaurant.id == _initializedRestaurantId) {
+      final serverStoreType =
+          selectedRestaurant.storeType.trim().toUpperCase() == 'GENERAL_MARKET'
+          ? 'GENERAL_MARKET'
+          : 'RESTAURANT';
+      final serverMinOrder = selectedRestaurant.minimumOrder.toStringAsFixed(2);
+      if (_storeType != serverStoreType ||
+          _minOrderController.text.trim() != serverMinOrder) {
+        _isSyncingForm = true;
+        _storeType = serverStoreType;
+        _minOrderController.text = serverMinOrder;
+        _isSyncingForm = false;
+      }
     }
 
     final effectiveBirthdate =
@@ -190,8 +239,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             controller: _emailController,
                             isDark: isDark,
                             keyboardType: TextInputType.emailAddress,
-                            readOnly: true,
-                            suffixIcon: Icons.lock_outline,
+                            readOnly: false,
+                            suffixIcon: userProfile?.needsEmail == true
+                                ? Icons.edit_outlined
+                                : Icons.email_outlined,
                           ),
                           SizedBox(height: 12.h),
                           _EditableField(
@@ -240,12 +291,50 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ],
                           ),
                           SizedBox(height: 14.h),
+                          StoreTypeSelector(
+                            value: _storeType,
+                            isDark: isDark,
+                            onChanged: (value) {
+                              setState(() {
+                                _storeType = value;
+                                _hasUserEditedRestaurant = true;
+                              });
+                            },
+                          ),
+                          SizedBox(height: 14.h),
+                          _EditableField(
+                            label: 'store.minOrderAmount'.tr,
+                            controller: _minOrderController,
+                            isDark: isDark,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            hintText: '0.00',
+                            prefixText: '€ ',
+                          ),
+                          SizedBox(height: 6.h),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              'store.minOrderHelper'.tr,
+                              style: TextStyle(
+                                fontSize: 11.5.sp,
+                                color: isDark
+                                    ? DarkColors.textSecondary
+                                    : LightColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: 14.h),
                           _ToggleRow(
                             label: 'profile.deliveryEnabled'.tr,
                             value: _deliveryEnabled,
                             isDark: isDark,
                             onChanged: (value) {
-                              setState(() => _deliveryEnabled = value);
+                              setState(() {
+                                _deliveryEnabled = value;
+                                _hasUserEditedRestaurant = true;
+                              });
                             },
                           ),
                         ],
@@ -339,16 +428,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         primaryColor: primaryColor,
                       ),
                     ),
-                    SizedBox(height: 16.h),
-                    _SectionCard(
-                      title: 'onboarding.documentTitle'.tr,
-                      child: _RegistrationDocumentStatusCard(
-                        isDark: isDark,
-                        sellerProfileAsync: sellerProfileAsync,
-                        onRetry: () => ref.invalidate(sellerProfileProvider),
-                        onOpenDocument: _openDocument,
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -361,20 +440,31 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     required BasicProfile? sellerProfile,
     required RestaurantModel restaurant,
   }) {
-    _sellerNameController.text = sellerProfile?.name ?? userProfile.name ?? '';
-    _sellerPhoneController.text = sellerProfile?.phone ?? userProfile.phone;
-    _emailController.text = userProfile.email ?? '';
-    _selectedBirthdate = sellerProfile?.birthdate ?? userProfile.birthdate;
-    _birthdateController.text = _selectedBirthdate != null
-        ? DateFormat('MMM d, yyyy').format(_selectedBirthdate!)
-        : '';
-    _restaurantNameController.text = restaurant.name;
-    _restaurantPhoneController.text = restaurant.phone ?? '';
-    _logoUrl = restaurant.logoUrl;
-    _deliveryEnabled = restaurant.deliveryEnabled ?? false;
-    _initializeWorkHours(restaurant);
-    _initializedRestaurantId = restaurant.id;
-    _isInitialized = true;
+    _isSyncingForm = true;
+    try {
+      _sellerNameController.text =
+          sellerProfile?.name ?? userProfile.name ?? '';
+      _sellerPhoneController.text = sellerProfile?.phone ?? userProfile.phone;
+      _emailController.text = userProfile.email ?? '';
+      _selectedBirthdate = sellerProfile?.birthdate ?? userProfile.birthdate;
+      _birthdateController.text = _selectedBirthdate != null
+          ? DateFormat('MMM d, yyyy').format(_selectedBirthdate!)
+          : '';
+      _restaurantNameController.text = restaurant.name;
+      _restaurantPhoneController.text = restaurant.phone ?? '';
+      _logoUrl = restaurant.logoUrl;
+      _deliveryEnabled = restaurant.deliveryEnabled ?? false;
+      _storeType = restaurant.storeType.trim().toUpperCase() == 'GENERAL_MARKET'
+          ? 'GENERAL_MARKET'
+          : 'RESTAURANT';
+      _minOrderController.text = restaurant.minimumOrder.toStringAsFixed(2);
+      _initializeWorkHours(restaurant);
+      _initializedRestaurantId = restaurant.id;
+      _hasUserEditedRestaurant = false;
+      _isInitialized = true;
+    } finally {
+      _isSyncingForm = false;
+    }
   }
 
   Future<void> _pickBirthdate() async {
@@ -412,6 +502,43 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       return;
     }
 
+    final rawEmail = _emailController.text;
+    final normalizedEmail = rawEmail.trim().isEmpty
+        ? null
+        : ValidationPatterns.normalizeEmail(rawEmail);
+    if (normalizedEmail == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('validation.required'.tr),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+    if (!ValidationPatterns.email.hasMatch(normalizedEmail)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('validation.invalidEmail'.tr),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    final minOrderText = _minOrderController.text.trim().replaceAll(',', '.');
+    if (minOrderText.isNotEmpty) {
+      final parsedMin = double.tryParse(minOrderText);
+      if (parsedMin == null || parsedMin < 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('validation.invalidPrice'.tr),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+    }
+
     FocusScope.of(context).unfocus();
     setState(() => _isSaving = true);
 
@@ -421,10 +548,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         .read(userProfileProvider.notifier)
         .updateProfile(
           name: _sellerNameController.text.trim(),
+          email: normalizedEmail,
         );
     if (!updatedUser) {
       errorMessage =
-          ref.read(userProfileProvider).error ?? 'errors.serverError'.tr;
+          ref.read(userProfileProvider).error ?? 'errors.server'.tr;
     }
 
     if (errorMessage == null) {
@@ -439,7 +567,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
       if (!updatedSeller) {
         errorMessage =
-            ref.read(userProfileProvider).error ?? 'errors.serverError'.tr;
+            ref.read(userProfileProvider).error ?? 'errors.server'.tr;
       }
     }
 
@@ -453,11 +581,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
       if (restaurantResult.failure != null || restaurantResult.data == null) {
         errorMessage =
-            restaurantResult.failure?.message ?? 'errors.serverError'.tr;
+            restaurantResult.failure?.message ?? 'errors.server'.tr;
       } else {
         ref
             .read(restaurantProvider.notifier)
             .syncUpdatedRestaurant(restaurantResult.data!);
+        _hasUserEditedRestaurant = false;
       }
     }
 
@@ -481,12 +610,19 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Map<String, dynamic> _buildRestaurantUpdatePayload(
     RestaurantModel restaurant,
   ) {
+    final parsedMinOrder =
+        double.tryParse(_minOrderController.text.trim().replaceAll(',', '.')) ??
+        0.0;
+    final trimmedLogo = _logoUrl?.trim();
     return {
       'name': _restaurantNameController.text.trim(),
       if (_restaurantPhoneController.text.trim().isNotEmpty)
         'phone': _restaurantPhoneController.text.trim(),
-      if (_logoUrl != null && _logoUrl!.trim().isNotEmpty) 'logo': _logoUrl,
+      'logo': (trimmedLogo == null || trimmedLogo.isEmpty) ? null : trimmedLogo,
       'delivery_enabled': _deliveryEnabled,
+      'store_type': _storeType,
+      'min_order_amount': (parsedMinOrder < 0 ? 0.0 : parsedMinOrder)
+          .toStringAsFixed(2),
       'work_hours': _buildWorkHoursPayload(),
       if (restaurant.addressData?.id != null)
         'address_id': restaurant.addressData!.id,
@@ -844,29 +980,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     );
   }
 
-  Future<void> _openDocument(BuildContext context, String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('profile.invalidDocumentUrl'.tr),
-          backgroundColor: AppColors.error,
-        ),
-      );
-      return;
-    }
-
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!launched && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('profile.documentOpenFailed'.tr),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    }
-  }
-
   String _formatApiDate(DateTime date) {
     final month = date.month.toString().padLeft(2, '0');
     final day = date.day.toString().padLeft(2, '0');
@@ -1059,6 +1172,7 @@ class _EditableField extends StatelessWidget {
     this.suffixIcon,
     this.textDirection,
     this.hintText,
+    this.prefixText,
   });
 
   final String label;
@@ -1071,6 +1185,7 @@ class _EditableField extends StatelessWidget {
   final IconData? suffixIcon;
   final ui.TextDirection? textDirection;
   final String? hintText;
+  final String? prefixText;
 
   @override
   Widget build(BuildContext context) {
@@ -1084,6 +1199,7 @@ class _EditableField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         hintText: hintText,
+        prefixText: prefixText,
         filled: true,
         fillColor: isDark ? DarkColors.background : LightColors.background,
         contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
@@ -1316,127 +1432,6 @@ class _AddressCard extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _RegistrationDocumentStatusCard extends StatelessWidget {
-  const _RegistrationDocumentStatusCard({
-    required this.isDark,
-    required this.sellerProfileAsync,
-    required this.onRetry,
-    required this.onOpenDocument,
-  });
-
-  final bool isDark;
-  final AsyncValue<BasicProfile?> sellerProfileAsync;
-  final VoidCallback onRetry;
-  final Future<void> Function(BuildContext context, String url) onOpenDocument;
-
-  @override
-  Widget build(BuildContext context) {
-    return sellerProfileAsync.when(
-      loading: () => Row(
-        children: [
-          const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          SizedBox(width: 10.w),
-          Expanded(
-            child: Text(
-              'common.loading'.tr,
-              style: TextStyle(
-                fontSize: 13.sp,
-                color: isDark
-                    ? DarkColors.textSecondary
-                    : LightColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      ),
-      error: (error, stackTrace) => Row(
-        children: [
-          Icon(Icons.error_outline, size: 18.w, color: AppColors.error),
-          SizedBox(width: 10.w),
-          Expanded(
-            child: Text(
-              'profile.registrationDocumentUnavailable'.tr,
-              style: TextStyle(
-                fontSize: 13.sp,
-                color: isDark
-                    ? DarkColors.textSecondary
-                    : LightColors.textSecondary,
-              ),
-            ),
-          ),
-          TextButton(onPressed: onRetry, child: Text('common.retry'.tr)),
-        ],
-      ),
-      data: (profile) {
-        final documentUrl = profile?.restaurantRegistrationLicenseDocument;
-        final hasDocument = documentUrl != null && documentUrl.isNotEmpty;
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 38.w,
-              height: 38.w,
-              decoration: BoxDecoration(
-                color: hasDocument
-                    ? AppColors.success.withValues(alpha: 0.12)
-                    : Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: Icon(
-                hasDocument
-                    ? Icons.verified_outlined
-                    : Icons.description_outlined,
-                size: 20.w,
-                color: hasDocument
-                    ? AppColors.success
-                    : Theme.of(context).colorScheme.primary,
-              ),
-            ),
-            SizedBox(width: 12.w),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    hasDocument
-                        ? 'profile.registrationDocumentAddedLocked'.tr
-                        : 'profile.registrationDocumentMissing'.tr,
-                    style: TextStyle(
-                      fontSize: 12.5.sp,
-                      color: isDark
-                          ? DarkColors.textSecondary
-                          : LightColors.textSecondary,
-                    ),
-                  ),
-                  if (hasDocument) ...[
-                    SizedBox(height: 10.h),
-                    TextButton(
-                      onPressed: () => onOpenDocument(context, documentUrl),
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text('common.open'.tr),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        );
-      },
     );
   }
 }

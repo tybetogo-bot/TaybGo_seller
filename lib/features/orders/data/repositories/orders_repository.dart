@@ -32,11 +32,36 @@ abstract class OrdersRepository {
   /// Reject a pending order through the dedicated seller action.
   Future<OrdersResult<OrderModel>> rejectOrder(String id);
 
-  /// Apply an item-only edit to a pending, pre-payment order.
+  /// Apply an item-only edit to a pending or accepted pre-driver order.
   Future<OrdersResult<OrderModel>> editOrderItems(
     String id, {
     required List<CartItem> items,
     required String idempotencyKey,
+    bool allowOutOfStock = false,
+  });
+
+  /// Propose a live order change request requiring customer approval.
+  Future<OrdersResult<OrderModel>> proposeOrderChangeRequest(
+    String id, {
+    required List<CartItem> items,
+    String? deliveryInstructions,
+    String? reasonCode,
+    String? reason,
+    required String idempotencyKey,
+  });
+
+  /// Apply a pending change request on an unpaid cash order without waiting.
+  Future<OrdersResult<OrderModel>> overrideChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
+  });
+
+  /// Discard a pending change request and keep the original order items.
+  Future<OrdersResult<OrderModel>> cancelChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
   });
 
   /// Accept a seller order, optionally delaying driver dispatch.
@@ -187,12 +212,89 @@ class OrdersRepositoryImpl implements OrdersRepository {
     String id, {
     required List<CartItem> items,
     required String idempotencyKey,
+    bool allowOutOfStock = false,
   }) async {
     try {
       final order = await _remoteDataSource.editOrderItems(
         id,
         items: items,
         idempotencyKey: idempotencyKey,
+        allowOutOfStock: allowOutOfStock,
+      );
+      return (failure: null, data: order);
+    } on DioException catch (e) {
+      return (failure: _actionFailure(e), data: null);
+    } catch (e) {
+      return (
+        failure: ServerFailure(message: 'An unexpected error occurred: $e'),
+        data: null,
+      );
+    }
+  }
+
+  @override
+  Future<OrdersResult<OrderModel>> proposeOrderChangeRequest(
+    String id, {
+    required List<CartItem> items,
+    String? deliveryInstructions,
+    String? reasonCode,
+    String? reason,
+    required String idempotencyKey,
+  }) async {
+    try {
+      final order = await _remoteDataSource.proposeOrderChangeRequest(
+        id,
+        items: items,
+        deliveryInstructions: deliveryInstructions,
+        reasonCode: reasonCode,
+        reason: reason,
+        idempotencyKey: idempotencyKey,
+      );
+      return (failure: null, data: order);
+    } on DioException catch (e) {
+      return (failure: _actionFailure(e), data: null);
+    } catch (e) {
+      return (
+        failure: ServerFailure(message: 'An unexpected error occurred: $e'),
+        data: null,
+      );
+    }
+  }
+
+  @override
+  Future<OrdersResult<OrderModel>> overrideChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    try {
+      final order = await _remoteDataSource.overrideChangeRequest(
+        id,
+        changeRequestId,
+        reason: reason,
+      );
+      return (failure: null, data: order);
+    } on DioException catch (e) {
+      return (failure: _actionFailure(e), data: null);
+    } catch (e) {
+      return (
+        failure: ServerFailure(message: 'An unexpected error occurred: $e'),
+        data: null,
+      );
+    }
+  }
+
+  @override
+  Future<OrdersResult<OrderModel>> cancelChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    try {
+      final order = await _remoteDataSource.cancelChangeRequest(
+        id,
+        changeRequestId,
+        reason: reason,
       );
       return (failure: null, data: order);
     } on DioException catch (e) {
@@ -310,11 +412,31 @@ class OrdersRepositoryImpl implements OrdersRepository {
       return (failure: null, data: null);
     } on DioException catch (e) {
       final apiError = e.error;
-      if (apiError is ApiException &&
-          (apiError.statusCode ?? e.response?.statusCode) == 409) {
+      if ((apiError is ApiException &&
+              (apiError.statusCode ?? e.response?.statusCode) == 409) ||
+          e.response?.statusCode == 409) {
+        final rawMessage = apiError is ApiException
+            ? apiError.message
+            : (e.response?.data is Map
+                  ? ((e.response!.data as Map)['detail'] ??
+                            (e.response!.data as Map)['message'] ??
+                            (e.response!.data as Map)['error'] ??
+                            '')
+                        .toString()
+                  : '');
+        final normalized = rawMessage.toLowerCase();
+        final isRoleOrPhoneConflict =
+            normalized.contains('already has role') ||
+            (normalized.contains('phone') &&
+                (normalized.contains('already') ||
+                    normalized.contains('registered')));
         return (
           failure: ValidationFailure(
-            message: 'errors.auth.phoneAlreadyRegistered'.tr,
+            message: isRoleOrPhoneConflict
+                ? 'errors.auth.phoneAlreadyRegistered'.tr
+                : (rawMessage.trim().isNotEmpty
+                      ? rawMessage.trim()
+                      : 'errors.server'.tr),
           ),
           data: null,
         );

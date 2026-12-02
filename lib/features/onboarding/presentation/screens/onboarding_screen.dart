@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/routes.dart';
+import '../../../../core/config/constants.dart';
 import '../../../../core/data/countries.dart';
 import '../../../../core/i18n/i18n.dart';
 import '../../../../core/responsive/responsive.dart';
@@ -16,6 +17,7 @@ import '../../../orders/data/models/order_model.dart';
 import '../../../orders/presentation/widgets/address_search_widget.dart';
 import '../../../restaurant/application/restaurant_state.dart';
 import '../../application/onboarding_notifier.dart';
+import '../../../profile/presentation/widgets/store_type_selector.dart';
 import '../widgets/document_upload_widget.dart';
 
 /// Onboarding screen for new sellers
@@ -43,6 +45,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   // Restaurant fields
   final _restaurantNameController = TextEditingController();
   final _restaurantPhoneController = TextEditingController();
+  final _minOrderController = TextEditingController(text: '0.00');
+  String _storeType = 'RESTAURANT';
   Country _restaurantPhoneCountry = Countries.austria;
 
   // Address data from AddressSearchWidget
@@ -71,6 +75,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _birthdateController.dispose();
     _restaurantNameController.dispose();
     _restaurantPhoneController.dispose();
+    _minOrderController.dispose();
     super.dispose();
   }
 
@@ -86,9 +91,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _nextStep() {
     if (_isDocumentUploading) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please wait for document upload to finish.'),
-        ),
+        SnackBar(content: Text('onboarding.uploadInProgressWait'.tr)),
       );
       return;
     }
@@ -161,12 +164,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         .read(onboardingProvider.notifier)
         .submitOnboarding(
           name: _nameController.text.trim(),
-          email: _emailController.text.trim(),
+          email: ValidationPatterns.normalizeEmail(_emailController.text),
           phone: _phoneController.text.trim(),
           birthdate: _selectedBirthdate,
           registrationDocumentUrl: _registrationDocumentUrl!,
           restaurantName: _restaurantNameController.text.trim(),
           restaurantPhone: restaurantPhone,
+          storeType: _storeType,
+          minOrderAmount: _minOrderController.text.trim(),
           streetName: address.street,
           houseNumber: address.building,
           city: address.city!,
@@ -474,7 +479,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 if (value == null || value.trim().isEmpty) {
                   return 'validation.required'.tr;
                 }
-                if (!value.contains('@')) {
+                final normalized = ValidationPatterns.normalizeEmail(value);
+                if (!ValidationPatterns.email.hasMatch(normalized)) {
                   return 'validation.invalidEmail'.tr;
                 }
                 return null;
@@ -496,7 +502,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             // Birthdate (optional)
             AppTextField(
               controller: _birthdateController,
-              label: 'Birthdate (${'common.optional'.tr})',
+              label: '${'onboarding.birthdate'.tr} (${'common.optional'.tr})',
               hint: 'YYYY-MM-DD',
               prefixIcon: Icons.cake_outlined,
               readOnly: true,
@@ -649,6 +655,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               selectedCountry: _restaurantPhoneCountry,
               onCountrySelected: (country) {
                 setState(() => _restaurantPhoneCountry = country);
+              },
+            ),
+            SizedBox(height: 16.h),
+
+            // Store Type selector
+            StoreTypeSelector(
+              value: _storeType,
+              isDark: isDark,
+              onChanged: (value) {
+                setState(() => _storeType = value);
+              },
+            ),
+            SizedBox(height: 16.h),
+
+            // Minimum Order Amount (items subtotal only)
+            AppTextField(
+              controller: _minOrderController,
+              label: 'store.minOrderAmount'.tr,
+              hint: '0.00',
+              prefixIcon: Icons.euro_outlined,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              validator: (value) {
+                final text = (value ?? '').trim().replaceAll(',', '.');
+                if (text.isEmpty) return null;
+                final parsed = double.tryParse(text);
+                if (parsed == null || parsed < 0) {
+                  return 'validation.invalidPrice'.tr;
+                }
+                return null;
               },
             ),
             SizedBox(height: 24.h),

@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/routes.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/i18n/i18n.dart';
-import '../../../../core/network/user_api.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../auth/application/auth_state.dart';
@@ -36,7 +35,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     ref.watch(translationsLoadedProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final sellerProfileAsync = ref.watch(sellerProfileProvider);
 
     // Get user profile and restaurant data
     final userProfileState = ref.watch(userProfileProvider);
@@ -96,21 +94,37 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 constraints: const BoxConstraints(
                   maxWidth: Breakpoints.maxContentWidth,
                 ),
-                child: ListView(
-                  padding: EdgeInsets.all(16.w),
-                  children: [
-                    // Restaurant/User info
-                    _ProfileCard(
-                      name:
-                          effectiveRestaurant?.name ??
-                          userProfileState.profile?.name ??
-                          'profile.yourRestaurant'.tr,
-                      email:
-                          userProfileState.profile?.email ??
-                          userProfileState.profile?.phone ??
-                          '',
-                      logoUrl: effectiveRestaurant?.logoUrl,
-                      deliveryEnabled: visibleDeliveryEnabled ?? false,
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    await ref
+                        .read(restaurantProvider.notifier)
+                        .fetchRestaurants();
+                    final current = ref.read(selectedRestaurantProvider);
+                    if (current != null) {
+                      await ref
+                          .read(restaurantProvider.notifier)
+                          .fetchRestaurantById(current.id);
+                    }
+                    await ref.read(userProfileProvider.notifier).refresh();
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.all(16.w),
+                    children: [
+                      // Restaurant/User info
+                      _ProfileCard(
+                        name:
+                            effectiveRestaurant?.name ??
+                            userProfileState.profile?.name ??
+                            'profile.yourRestaurant'.tr,
+                        email:
+                            userProfileState.profile?.email ??
+                            userProfileState.profile?.phone ??
+                            '',
+                        logoUrl: effectiveRestaurant?.logoUrl,
+                        storeType: effectiveRestaurant?.storeType,
+                        minimumOrder: effectiveRestaurant?.minimumOrder,
+                        deliveryEnabled: visibleDeliveryEnabled ?? false,
                       isDark: isDark,
                       canSwitchRestaurant: hasMultipleRestaurants,
                       onRestaurantTap: hasMultipleRestaurants
@@ -129,13 +143,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               value,
                             ),
                       onEditProfileTap: () => context.push(Routes.editProfile),
-                    ),
-                    SizedBox(height: 12.h),
-                    _RegistrationDocumentCard(
-                      isDark: isDark,
-                      sellerProfileAsync: sellerProfileAsync,
-                      onViewProfile: () => context.push(Routes.editProfile),
-                      onRetry: () => ref.invalidate(sellerProfileProvider),
                     ),
                     SizedBox(height: 20.h),
 
@@ -169,7 +176,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ],
                     ),
-                    SizedBox(height: 24.h),
+                    SizedBox(height: 14.h),
+
+                    // Quick access cards for Store Settings and Monthly Reports
+                    Row(
+                      children: [
+                        _ProfileQuickActionCard(
+                          key: const ValueKey('profile-store-settings-card'),
+                          icon: Icons.tune_rounded,
+                          label: 'store.storeSettings'.tr,
+                          subtitle: 'store.storeSettingsShortDesc'.tr,
+                          isDark: isDark,
+                          onTap: () =>
+                              context.push(Routes.restaurantSettings),
+                        ),
+                        SizedBox(width: 10.w),
+                        _ProfileQuickActionCard(
+                          key: const ValueKey('profile-monthly-reports-card'),
+                          icon: Icons.picture_as_pdf_outlined,
+                          label: 'monthlyExports.title'.tr,
+                          subtitle: 'monthlyExports.shortDesc'.tr,
+                          isDark: isDark,
+                          onTap: () => context.push(Routes.monthlyExports),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 20.h),
 
                     _SectionMenuTile(
                       key: TourKeys.settingsOptionsKey,
@@ -246,6 +278,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                     SizedBox(height: 80.h),
                   ],
+                  ),
                 ),
               ),
             ),
@@ -391,12 +424,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           _SettingRow(
+            label: 'settings.restaurantSettings'.tr,
+            isDark: isDark,
+            onTap: () => _navigateFromSheet(
+              sheetContext,
+              parentContext,
+              Routes.restaurantSettings,
+            ),
+          ),
+          _SettingRow(
             label: 'earnings.title'.tr,
             isDark: isDark,
             onTap: () => _navigateFromSheet(
               sheetContext,
               parentContext,
               Routes.earnings,
+            ),
+          ),
+          _SettingRow(
+            label: 'monthlyExports.title'.tr,
+            isDark: isDark,
+            onTap: () => _navigateFromSheet(
+              sheetContext,
+              parentContext,
+              Routes.monthlyExports,
             ),
           ),
           _SettingRow(
@@ -766,7 +817,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(result.failure?.message ?? 'errors.serverError'.tr),
+          content: Text(result.failure?.message ?? 'errors.server'.tr),
           backgroundColor: AppColors.error,
         ),
       );
@@ -797,6 +848,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if ((restaurant.logoUrl ?? '').trim().isNotEmpty)
         'logo': restaurant.logoUrl,
       'delivery_enabled': deliveryEnabled,
+      'store_type': restaurant.storeType,
+      'min_order_amount': restaurant.minimumOrder.toStringAsFixed(2),
       'work_hours': {
         for (final entry in restaurant.workHours.entries)
           entry.key: entry.value
@@ -809,177 +862,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 }
 
-class _RegistrationDocumentCard extends StatelessWidget {
-  const _RegistrationDocumentCard({
-    required this.isDark,
-    required this.sellerProfileAsync,
-    required this.onViewProfile,
-    required this.onRetry,
-  });
-
-  final bool isDark;
-  final AsyncValue<BasicProfile?> sellerProfileAsync;
-  final VoidCallback onViewProfile;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(
-        color: isDark ? DarkColors.surface : LightColors.surface,
-        borderRadius: BorderRadius.circular(10.r),
-        border: Border.all(
-          color: isDark ? DarkColors.border : LightColors.border,
-          width: 0.5,
-        ),
-      ),
-      child: sellerProfileAsync.when(
-        loading: () => Row(
-          children: [
-            const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            SizedBox(width: 10.w),
-            Text(
-              'common.loading'.tr,
-              style: TextStyle(
-                fontSize: 13.sp,
-                color: isDark
-                    ? DarkColors.textSecondary
-                    : LightColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-        error: (error, stackTrace) => Row(
-          children: [
-            Icon(Icons.error_outline, size: 18.w, color: AppColors.error),
-            SizedBox(width: 10.w),
-            Expanded(
-              child: Text(
-                'profile.registrationDocumentUnavailable'.tr,
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  color: isDark
-                      ? DarkColors.textSecondary
-                      : LightColors.textSecondary,
-                ),
-              ),
-            ),
-            TextButton(onPressed: onRetry, child: Text('common.retry'.tr)),
-          ],
-        ),
-        data: (profile) {
-          final documentUrl = profile?.restaurantRegistrationLicenseDocument;
-          final hasDocument = documentUrl != null && documentUrl.isNotEmpty;
-
-          if (!hasDocument) {
-            return InkWell(
-              onTap: onViewProfile,
-              borderRadius: BorderRadius.circular(10.r),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    size: 16.w,
-                    color: AppColors.warning,
-                  ),
-                  SizedBox(width: 8.w),
-                  Expanded(
-                    child: Text(
-                      'profile.registrationDocumentMissing'.tr,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        color: isDark
-                            ? DarkColors.textSecondary
-                            : LightColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: 8.w),
-                  Icon(
-                    Icons.chevron_right,
-                    size: 16.w,
-                    color: isDark
-                        ? DarkColors.textTertiary
-                        : LightColors.textTertiary,
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 38.w,
-                height: 38.w,
-                decoration: BoxDecoration(
-                  color: hasDocument
-                      ? AppColors.success.withValues(alpha: 0.12)
-                      : Theme.of(
-                          context,
-                        ).colorScheme.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-                child: Icon(
-                  Icons.verified_outlined,
-                  size: 20.w,
-                  color: AppColors.success,
-                ),
-              ),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'onboarding.documentTitle'.tr,
-                      style: TextStyle(
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w600,
-                        color: isDark
-                            ? DarkColors.textPrimary
-                            : LightColors.textPrimary,
-                      ),
-                    ),
-                    SizedBox(height: 4.h),
-                    Text(
-                      'profile.registrationDocumentAddedLocked'.tr,
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        color: isDark
-                            ? DarkColors.textSecondary
-                            : LightColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              TextButton.icon(
-                onPressed: onViewProfile,
-                icon: const Icon(Icons.visibility_outlined),
-                label: Text('common.open'.tr),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({
     required this.name,
     required this.email,
     this.logoUrl,
+    this.storeType,
+    this.minimumOrder,
     required this.deliveryEnabled,
     required this.isDark,
     this.canSwitchRestaurant = false,
@@ -992,6 +881,8 @@ class _ProfileCard extends StatelessWidget {
   final String name;
   final String email;
   final String? logoUrl;
+  final String? storeType;
+  final double? minimumOrder;
   final bool deliveryEnabled;
   final bool isDark;
   final bool canSwitchRestaurant;
@@ -1003,6 +894,8 @@ class _ProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primaryColor = Theme.of(context).colorScheme.primary;
+    final isGeneralMarket =
+        storeType?.trim().toUpperCase() == 'GENERAL_MARKET';
     final borderColor = isDark
         ? DarkColors.border.withValues(alpha: 0.7)
         : LightColors.border.withValues(alpha: 0.75);
@@ -1126,6 +1019,37 @@ class _ProfileCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (storeType != null) ...[
+              SizedBox(height: 10.h),
+              GestureDetector(
+                onTap: onEditProfileTap,
+                child: Wrap(
+                  spacing: 6.w,
+                  runSpacing: 6.h,
+                  children: [
+                    _ProfileStoreBadge(
+                      icon: isGeneralMarket
+                          ? Icons.local_grocery_store_outlined
+                          : Icons.storefront_outlined,
+                      label: isGeneralMarket
+                          ? 'store.typeGeneralMarket'.tr
+                          : 'store.typeRestaurant'.tr,
+                      isDark: isDark,
+                      highlight: isGeneralMarket,
+                      primaryColor: primaryColor,
+                    ),
+                    _ProfileStoreBadge(
+                      icon: Icons.shopping_bag_outlined,
+                      label:
+                          '${'coupons.minOrderPrice'.tr}: €${(minimumOrder ?? 0.0).toStringAsFixed(2)}',
+                      isDark: isDark,
+                      highlight: false,
+                      primaryColor: primaryColor,
+                    ),
+                  ],
+                ),
+              ),
+            ],
             SizedBox(height: 10.h),
             Row(
               children: [
@@ -1155,6 +1079,65 @@ class _ProfileCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ProfileStoreBadge extends StatelessWidget {
+  const _ProfileStoreBadge({
+    required this.icon,
+    required this.label,
+    required this.isDark,
+    required this.highlight,
+    required this.primaryColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool isDark;
+  final bool highlight;
+  final Color primaryColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final backgroundColor = highlight
+        ? primaryColor.withValues(alpha: 0.1)
+        : (isDark ? DarkColors.backgroundTertiary : LightColors.surface);
+    final borderColor = highlight
+        ? primaryColor.withValues(alpha: 0.28)
+        : (isDark
+              ? DarkColors.border.withValues(alpha: 0.55)
+              : LightColors.border.withValues(alpha: 0.75));
+    final foregroundColor = highlight
+        ? primaryColor
+        : (isDark ? DarkColors.textSecondary : LightColors.textSecondary);
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(8.r),
+        border: Border.all(color: borderColor, width: 0.7),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13.w, color: foregroundColor),
+          SizedBox(width: 5.w),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5.sp,
+                fontWeight: highlight ? FontWeight.w600 : FontWeight.w500,
+                color: foregroundColor,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1394,7 +1377,9 @@ class _RestaurantPickerTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12.r),
               ),
               child: Icon(
-                Icons.storefront_outlined,
+                restaurant.isGeneralMarket
+                    ? Icons.local_grocery_store_outlined
+                    : Icons.storefront_outlined,
                 size: 20.w,
                 color: isEnabled ? primaryColor : AppColors.warning,
               ),
@@ -1417,9 +1402,44 @@ class _RestaurantPickerTile extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: 4.h),
-                  _RestaurantStatusPill(
-                    status: restaurant.status,
-                    isDark: isDark,
+                  Wrap(
+                    spacing: 6.w,
+                    runSpacing: 4.h,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _RestaurantStatusPill(
+                        status: restaurant.status,
+                        isDark: isDark,
+                      ),
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 7.w,
+                          vertical: 3.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: restaurant.isGeneralMarket
+                              ? primaryColor.withValues(alpha: 0.1)
+                              : (isDark
+                                    ? DarkColors.backgroundTertiary
+                                    : LightColors.backgroundSecondary),
+                          borderRadius: BorderRadius.circular(999.r),
+                        ),
+                        child: Text(
+                          restaurant.isGeneralMarket
+                              ? 'store.typeGeneralMarket'.tr
+                              : 'store.typeRestaurant'.tr,
+                          style: TextStyle(
+                            fontSize: 10.5.sp,
+                            fontWeight: FontWeight.w600,
+                            color: restaurant.isGeneralMarket
+                                ? primaryColor
+                                : (isDark
+                                      ? DarkColors.textSecondary
+                                      : LightColors.textSecondary),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -1625,6 +1645,103 @@ class _SettingRow extends StatelessWidget {
             if (trailing == null && onTap != null)
               Icon(Icons.chevron_right, size: 18.w, color: secondaryTextColor),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileQuickActionCard extends StatelessWidget {
+  const _ProfileQuickActionCard({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14.r),
+          child: Container(
+            padding: EdgeInsets.all(14.w),
+            decoration: BoxDecoration(
+              color: isDark ? DarkColors.surface : LightColors.surface,
+              borderRadius: BorderRadius.circular(14.r),
+              border: Border.all(
+                color: isDark
+                    ? DarkColors.border.withValues(alpha: 0.75)
+                    : LightColors.border.withValues(alpha: 0.85),
+                width: 1.0,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      width: 40.w,
+                      height: 40.w,
+                      decoration: BoxDecoration(
+                        color: primaryColor.withValues(
+                          alpha: isDark ? 0.16 : 0.10,
+                        ),
+                        borderRadius: BorderRadius.circular(11.r),
+                      ),
+                      child: Icon(icon, size: 22.w, color: primaryColor),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20.w,
+                      color: isDark
+                          ? DarkColors.textTertiary
+                          : LightColors.textTertiary,
+                    ),
+                  ],
+                ),
+                SizedBox(height: 12.h),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5.sp,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? DarkColors.textPrimary
+                        : LightColors.textPrimary,
+                  ),
+                ),
+                SizedBox(height: 3.h),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5.sp,
+                    color: isDark
+                        ? DarkColors.textSecondary
+                        : LightColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

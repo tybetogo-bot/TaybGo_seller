@@ -20,11 +20,36 @@ abstract class OrdersDataSource {
   /// Reject a pending order through the dedicated seller action.
   Future<OrderModel> rejectOrder(String id);
 
-  /// Apply an item-only edit to a pending, pre-payment order.
+  /// Apply an item-only edit to a pending or accepted pre-driver order.
   Future<OrderModel> editOrderItems(
     String id, {
     required List<CartItem> items,
     required String idempotencyKey,
+    bool allowOutOfStock = false,
+  });
+
+  /// Propose a customer-approved change request for an active order.
+  Future<OrderModel> proposeOrderChangeRequest(
+    String id, {
+    required List<CartItem> items,
+    String? deliveryInstructions,
+    String? reasonCode,
+    String? reason,
+    required String idempotencyKey,
+  });
+
+  /// Apply a pending change request on an unpaid cash order without waiting.
+  Future<OrderModel> overrideChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
+  });
+
+  /// Discard a pending change request and keep the original order items.
+  Future<OrderModel> cancelChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
   });
 
   /// Accept a seller order, optionally delaying driver dispatch.
@@ -86,11 +111,58 @@ class OrdersRemoteDataSource implements OrdersDataSource {
     String id, {
     required List<CartItem> items,
     required String idempotencyKey,
+    bool allowOutOfStock = false,
   }) async {
     return await _api.editOrderItems(
       id,
       items: items,
       idempotencyKey: idempotencyKey,
+      allowOutOfStock: allowOutOfStock,
+    );
+  }
+
+  @override
+  Future<OrderModel> proposeOrderChangeRequest(
+    String id, {
+    required List<CartItem> items,
+    String? deliveryInstructions,
+    String? reasonCode,
+    String? reason,
+    required String idempotencyKey,
+  }) async {
+    return await _api.proposeOrderChangeRequest(
+      id,
+      items: items,
+      deliveryInstructions: deliveryInstructions,
+      reasonCode: reasonCode,
+      reason: reason,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  @override
+  Future<OrderModel> overrideChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    return await _api.overrideChangeRequest(
+      id,
+      changeRequestId,
+      reason: reason,
+    );
+  }
+
+  @override
+  Future<OrderModel> cancelChangeRequest(
+    String id,
+    String changeRequestId, {
+    String? reason,
+  }) async {
+    return await _api.cancelChangeRequest(
+      id,
+      changeRequestId,
+      reason: reason,
     );
   }
 

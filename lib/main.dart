@@ -201,6 +201,7 @@ class TaybGoApp extends ConsumerWidget {
                         textScaler: constrainedTextScaleFactor,
                       ),
                       child: _DebugCrashlyticsTester(
+                        navigatorKey: router.routerDelegate.navigatorKey,
                         // Dismiss keyboard when tapping outside of input fields
                         child: GestureDetector(
                           onTap: () => FocusScope.of(context).unfocus(),
@@ -253,8 +254,12 @@ void _applyOrientationPolicy(double width) {
 }
 
 class _DebugCrashlyticsTester extends StatelessWidget {
-  const _DebugCrashlyticsTester({required this.child});
+  const _DebugCrashlyticsTester({
+    required this.navigatorKey,
+    required this.child,
+  });
 
+  final GlobalKey<NavigatorState> navigatorKey;
   final Widget child;
 
   @override
@@ -270,11 +275,14 @@ class _DebugCrashlyticsTester extends StatelessWidget {
           right: 16,
           bottom: 24,
           child: SafeArea(
-            child: FloatingActionButton.small(
-              heroTag: 'crashlyticsTestFab',
-              tooltip: 'Crashlytics test',
-              onPressed: () => _showCrashlyticsTestSheet(context),
-              child: const Icon(Icons.bug_report_outlined),
+            child: Semantics(
+              label: 'Crashlytics test',
+              button: true,
+              child: FloatingActionButton.small(
+                heroTag: null,
+                onPressed: _showCrashlyticsTestSheet,
+                child: const Icon(Icons.bug_report_outlined),
+              ),
             ),
           ),
         ),
@@ -298,9 +306,11 @@ class _DebugCrashlyticsTester extends StatelessWidget {
     );
   }
 
-  void _showCrashlyticsTestSheet(BuildContext context) {
+  void _showCrashlyticsTestSheet() {
+    final sheetContext = navigatorKey.currentContext;
+    if (sheetContext == null) return;
     showModalBottomSheet<void>(
-      context: context,
+      context: sheetContext,
       showDragHandle: true,
       builder: (context) {
         return SafeArea(

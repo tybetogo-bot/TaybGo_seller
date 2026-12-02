@@ -74,7 +74,7 @@ enum SellerAccessStatus { seller, needsOnboarding, forbidden }
 
 /// Auth notifier for managing authentication state (Riverpod 3.x compatible)
 class AuthNotifier extends Notifier<AuthState> {
-  late final AuthRepository _repository;
+  late AuthRepository _repository;
   bool _isValidatingSession = false;
   int _authAttempt = 0;
   final _session = SessionLifecycle.instance;

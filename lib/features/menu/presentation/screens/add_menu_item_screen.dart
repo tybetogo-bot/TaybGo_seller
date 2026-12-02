@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,8 @@ import '../../../../core/i18n/i18n.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/widgets/dialogs/unsaved_changes_dialog.dart';
+import '../../../restaurant/application/restaurant_state.dart';
+import '../../../restaurant/data/models/restaurant_model.dart';
 import '../../../tour/utils/tour_keys.dart';
 import '../../application/menu_notifier.dart';
 import '../../data/models/menu_item_model.dart';
@@ -32,9 +35,11 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
   final _descriptionController = TextEditingController();
   final _priceController = TextEditingController();
   final _prepTimeController = TextEditingController();
+  final _stockController = TextEditingController();
 
   String? _selectedCategoryId;
   bool _isAvailable = true;
+  bool _trackStock = false;
   bool _isLoading = false;
   bool _isUploadingImage = false;
   List<String> _ingredients = [];
@@ -64,6 +69,7 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
     _descriptionController.addListener(onChange);
     _priceController.addListener(onChange);
     _prepTimeController.addListener(onChange);
+    _stockController.addListener(onChange);
   }
 
   void _loadExistingItem() {
@@ -75,6 +81,8 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
           _descriptionController.text = item.description ?? '';
           _priceController.text = item.price.toStringAsFixed(2);
           _prepTimeController.text = item.preparationTime.toString();
+          _stockController.text = item.stockQuantity?.toString() ?? '';
+          _trackStock = item.stockQuantity != null;
           _selectedCategoryId = item.categoryId;
           _isAvailable = item.isAvailable;
           _ingredients = List.from(item.ingredients);
@@ -94,6 +102,7 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
     _descriptionController.dispose();
     _priceController.dispose();
     _prepTimeController.dispose();
+    _stockController.dispose();
     super.dispose();
   }
 
@@ -103,6 +112,8 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final menuState = ref.watch(menuProvider);
     final categories = menuState.categories;
+    final isGeneralMarket =
+        ref.watch(selectedRestaurantProvider)?.isGeneralMarket == true;
 
     // Set default category if not selected
     if (_selectedCategoryId == null && categories.isNotEmpty) {
@@ -115,7 +126,11 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
             ? DarkColors.background
             : LightColors.background,
         appBar: AppBar(
-          title: Text(_isEditing ? 'menu.editItem'.tr : 'menu.addItem'.tr),
+          title: Text(
+            isGeneralMarket
+                ? (_isEditing ? 'menu.editProduct'.tr : 'menu.addProduct'.tr)
+                : (_isEditing ? 'menu.editItem'.tr : 'menu.addItem'.tr),
+          ),
           backgroundColor: isDark
               ? DarkColors.background
               : LightColors.background,
@@ -231,7 +246,9 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
                             controller: _prepTimeController,
                             keyboardType: TextInputType.number,
                             decoration: _inputDecoration(
-                              'menu.preparationTime'.tr,
+                              isGeneralMarket
+                                  ? 'menu.packingTimeOptional'.tr
+                                  : 'menu.preparationTime'.tr,
                               isDark,
                               suffix: ' min',
                             ),
@@ -244,7 +261,7 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
 
                   // Category dropdown
                   DropdownButtonFormField<String>(
-                    value: _selectedCategoryId,
+                    initialValue: _selectedCategoryId,
                     decoration: _inputDecoration('menu.category'.tr, isDark),
                     items: categories
                         .map(
@@ -261,6 +278,197 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
                       }
                     },
                   ),
+                  if (isGeneralMarket || _trackStock) ...[
+                    SizedBox(height: 16.h),
+                    Container(
+                      padding: EdgeInsets.all(14.w),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? DarkColors.surface
+                            : LightColors.surface,
+                        borderRadius: BorderRadius.circular(14.r),
+                        border: Border.all(
+                          color: isDark
+                              ? DarkColors.border
+                              : LightColors.border,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.inventory_2_outlined,
+                                size: 20.w,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              SizedBox(width: 10.w),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'menu.trackStock'.tr,
+                                      style: TextStyle(
+                                        fontSize: 15.sp,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? DarkColors.textPrimary
+                                            : LightColors.textPrimary,
+                                      ),
+                                    ),
+                                    SizedBox(height: 2.h),
+                                    Text(
+                                      'menu.trackStockHelper'.tr,
+                                      style: TextStyle(
+                                        fontSize: 11.5.sp,
+                                        color: isDark
+                                            ? DarkColors.textSecondary
+                                            : LightColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Switch.adaptive(
+                                value: _trackStock,
+                                activeThumbColor:
+                                    Theme.of(context).colorScheme.primary,
+                                onChanged: (value) {
+                                  setState(() {
+                                    _trackStock = value;
+                                    if (!value) {
+                                      _stockController.clear();
+                                    }
+                                  });
+                                  if (_initialDataLoaded) markAsChanged();
+                                },
+                              ),
+                            ],
+                          ),
+                          if (_trackStock) ...[
+                            SizedBox(height: 14.h),
+                            TextFormField(
+                              controller: _stockController,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              decoration: _inputDecoration(
+                                'menu.stockQuantity'.tr,
+                                isDark,
+                              ),
+                              validator: (value) {
+                                if (!_trackStock) return null;
+                                final text = (value ?? '').trim();
+                                final parsed = int.tryParse(text);
+                                if (parsed == null || parsed < 0) {
+                                  return 'validation.invalidQuantity'.tr;
+                                }
+                                return null;
+                              },
+                            ),
+                            SizedBox(height: 10.h),
+                            Wrap(
+                              spacing: 8.w,
+                              runSpacing: 6.h,
+                              children: [
+                                for (final preset in const [0, 10, 25, 50, 100])
+                                  ActionChip(
+                                    label: Text('$preset'),
+                                    onPressed: () {
+                                      setState(() {
+                                        _stockController.text = '$preset';
+                                      });
+                                      if (_initialDataLoaded) markAsChanged();
+                                    },
+                                  ),
+                              ],
+                            ),
+                            if (_isAvailable &&
+                                (int.tryParse(_stockController.text.trim()) ??
+                                        -1) ==
+                                    0) ...[
+                              SizedBox(height: 12.h),
+                              Container(
+                                key: const ValueKey(
+                                  'edit-item-zero-stock-available-warning',
+                                ),
+                                width: double.infinity,
+                                padding: EdgeInsets.all(10.w),
+                                decoration: BoxDecoration(
+                                  color: AppColors.error.withValues(
+                                    alpha: isDark ? 0.16 : 0.08,
+                                  ),
+                                  borderRadius: BorderRadius.circular(10.r),
+                                  border: Border.all(
+                                    color: AppColors.error.withValues(
+                                      alpha: 0.45,
+                                    ),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'menu.zeroStockStillAvailableWarning'.tr,
+                                      style: TextStyle(
+                                        fontSize: 12.sp,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.error,
+                                      ),
+                                    ),
+                                    SizedBox(height: 8.h),
+                                    Wrap(
+                                      spacing: 8.w,
+                                      runSpacing: 6.h,
+                                      children: [
+                                        FilledButton.tonalIcon(
+                                          onPressed: () {
+                                            setState(() {
+                                              _stockController.text = '10';
+                                            });
+                                            if (_initialDataLoaded) {
+                                              markAsChanged();
+                                            }
+                                          },
+                                          icon: Icon(
+                                            Icons.add_rounded,
+                                            size: 16.w,
+                                          ),
+                                          label: Text(
+                                            'menu.quickRestockTen'.tr,
+                                          ),
+                                        ),
+                                        OutlinedButton.icon(
+                                          onPressed: () {
+                                            setState(() {
+                                              _isAvailable = false;
+                                            });
+                                            if (_initialDataLoaded) {
+                                              markAsChanged();
+                                            }
+                                          },
+                                          icon: Icon(
+                                            Icons.visibility_off,
+                                            size: 16.w,
+                                          ),
+                                          label: Text(
+                                            'menuItem.markUnavailable'.tr,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                   SizedBox(height: 24.h),
 
                   // Availability toggle
@@ -268,13 +476,57 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
                   SizedBox(height: 24.h),
 
                   // Ingredients section
-                  IngredientChips(
-                    ingredients: _ingredients,
-                    onChanged: (ingredients) {
-                      setState(() => _ingredients = ingredients);
-                      if (_initialDataLoaded) markAsChanged();
-                    },
-                  ),
+                  if (isGeneralMarket)
+                    Theme(
+                      data: Theme.of(context).copyWith(
+                        dividerColor: Colors.transparent,
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? DarkColors.surface
+                              : LightColors.surface,
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                        child: ExpansionTile(
+                          initiallyExpanded: _ingredients.isNotEmpty,
+                          tilePadding: EdgeInsets.symmetric(horizontal: 14.w),
+                          childrenPadding: EdgeInsets.fromLTRB(
+                            14.w,
+                            0,
+                            14.w,
+                            14.h,
+                          ),
+                          title: Text(
+                            'menu.ingredientsOptional'.tr,
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? DarkColors.textPrimary
+                                  : LightColors.textPrimary,
+                            ),
+                          ),
+                          children: [
+                            IngredientChips(
+                              ingredients: _ingredients,
+                              onChanged: (ingredients) {
+                                setState(() => _ingredients = ingredients);
+                                if (_initialDataLoaded) markAsChanged();
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    IngredientChips(
+                      ingredients: _ingredients,
+                      onChanged: (ingredients) {
+                        setState(() => _ingredients = ingredients);
+                        if (_initialDataLoaded) markAsChanged();
+                      },
+                    ),
                   SizedBox(height: 32.h),
 
                   // TODO: Customizations section - hidden for now
@@ -308,7 +560,11 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
                               ),
                             )
                           : Text(
-                              _isEditing ? 'common.save'.tr : 'menu.addItem'.tr,
+                              _isEditing
+                                  ? 'common.save'.tr
+                                  : (isGeneralMarket
+                                        ? 'menu.addProduct'.tr
+                                        : 'menu.addItem'.tr),
                               style: TextStyle(
                                 fontSize: 16.sp,
                                 color: Colors.white,
@@ -395,7 +651,7 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
           ),
           Switch.adaptive(
             value: _isAvailable,
-            activeColor: AppColors.success,
+            activeThumbColor: AppColors.success,
             onChanged: (value) {
               setState(() => _isAvailable = value);
               if (_initialDataLoaded) markAsChanged();
@@ -455,6 +711,9 @@ class _AddMenuItemScreenState extends ConsumerState<AddMenuItemScreen>
       ingredients: _ingredients,
       customizations: _customizations,
       isAvailable: _isAvailable,
+      stockQuantity: _trackStock
+          ? int.tryParse(_stockController.text.trim())
+          : null,
       preparationTime: int.tryParse(_prepTimeController.text) ?? 0,
       imageUrl: _imageUrl,
     );

@@ -43,12 +43,14 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
   final _customerNameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _tipsController = TextEditingController(text: '0.00');
+  final _notesController = TextEditingController();
   Timer? _previewDebounce;
   String? _scheduledPricingFingerprint;
 
   Country _selectedCountry = Countries.defaultCountry;
   AddressModel? _selectedAddress;
   final List<OrderItemModel> _orderItems = [];
+  String _fulfillmentType = 'DELIVERY';
   bool _isPaid = false;
   bool _isLoading = false;
   bool _isLoadingEditOrder = false;
@@ -58,12 +60,15 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
   // New fields for coupon and vehicle/delivery types
   String? _selectedCouponId;
   VehicleType? _selectedVehicleType = VehicleType.bike;
+  CustomerOrdersNotifier? _customerOrdersNotifier;
 
   bool get _isEditMode => widget.editOrderId != null;
+  bool get _isPickup => _fulfillmentType == 'PICKUP';
 
   @override
   void initState() {
     super.initState();
+    _customerOrdersNotifier = ref.read(customerOrdersProvider.notifier);
     _setupChangeListeners();
     if (_isEditMode) {
       Future.microtask(_loadEditOrder);
@@ -73,6 +78,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
   void _setupChangeListeners() {
     _customerNameController.addListener(_markChangedAfterHydration);
     _phoneController.addListener(_markChangedAfterHydration);
+    _notesController.addListener(_markChangedAfterHydration);
   }
 
   void _markChangedAfterHydration() {
@@ -136,20 +142,25 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
         ? AddressModel.fromOrderAddress(order.dropoffAddress!)
         : order.address;
 
+    _fulfillmentType = order.isPickup ? 'PICKUP' : 'DELIVERY';
     _customerNameController.text = order.customerName;
     _phoneController.text = phoneParts.phone;
-    _tipsController.text = order.tips.toStringAsFixed(2);
+    _tipsController.text = _isPickup
+        ? '0.00'
+        : order.tips.toStringAsFixed(2);
+    _notesController.text = order.notes ?? '';
 
     _selectedCountry = phoneParts.country;
-    _selectedAddress = address;
+    _selectedAddress = _isPickup ? null : address;
     _orderItems
       ..clear()
       ..addAll(order.items);
     _isPaid = order.isPaid;
-    _selectedVehicleType =
-        VehicleType.fromApiValue(order.requestedVehicleType) ??
-        VehicleType.fromApiValue(order.requestedDeliveryType) ??
-        VehicleType.bike;
+    _selectedVehicleType = _isPickup
+        ? null
+        : (VehicleType.fromApiValue(order.requestedVehicleType) ??
+              VehicleType.fromApiValue(order.requestedDeliveryType) ??
+              VehicleType.bike);
     _selectedCouponId = order.coupon?.id.toString();
     _editingOrder = order;
 
@@ -183,7 +194,11 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
     _customerNameController.dispose();
     _phoneController.dispose();
     _tipsController.dispose();
-    ref.read(customerOrdersProvider.notifier).clearPreview();
+    _notesController.dispose();
+    final notifier = _customerOrdersNotifier;
+    if (notifier != null) {
+      Future.microtask(notifier.clearPreview);
+    }
     super.dispose();
   }
 
@@ -212,12 +227,28 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
     }
   }
 
+  int _selectedQuantityForMenuItem(String menuItemId) {
+    var total = 0;
+    for (final item in _orderItems) {
+      if (item.menuItemId == menuItemId) {
+        total += item.quantity;
+      }
+    }
+    return total;
+  }
+
   void _showAddItemDialog() {
+    final existingQuantities = <String, int>{};
+    for (final item in _orderItems) {
+      existingQuantities[item.menuItemId] =
+          (existingQuantities[item.menuItemId] ?? 0) + item.quantity;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _AddItemBottomSheet(
+        existingQuantitiesByItemId: existingQuantities,
         onItemAdded: (item) {
           setState(() {
             _orderItems.add(item);
@@ -237,10 +268,89 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
     _schedulePricingPreview();
   }
 
+  List<String> _outOfStockItemNames() {
+    final menuItems = ref.read(menuProvider).items;
+    final quantitiesByMenuItem = <String, int>{};
+    final namesByMenuItem = <String, String>{};
+    for (final orderItem in _orderItems) {
+      quantitiesByMenuItem[orderItem.menuItemId] =
+          (quantitiesByMenuItem[orderItem.menuItemId] ?? 0) +
+          orderItem.quantity;
+      namesByMenuItem[orderItem.menuItemId] = orderItem.name;
+    }
+
+    final flaggedNames = <String>[];
+    for (final entry in quantitiesByMenuItem.entries) {
+      final menuItem = menuItems
+          .where((m) => m.id == entry.key)
+          .firstOrNull;
+      final stock = menuItem?.stockQuantity;
+      if (stock != null && entry.value > stock) {
+        flaggedNames.add(menuItem?.name ?? namesByMenuItem[entry.key] ?? 'Item');
+      }
+    }
+    return flaggedNames;
+  }
+
+  Future<bool> _confirmOutOfStockSubmit(List<String> itemNames) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: AppColors.warningDark),
+            SizedBox(width: 8.w),
+            Expanded(child: Text('createOrder.outOfStockConfirmTitle'.tr)),
+          ],
+        ),
+        content: Text(
+          'createOrder.outOfStockConfirmBody'.trParams({
+            'items': itemNames.join(', '),
+          }),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('common.cancel'.tr),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('createOrder.outOfStockProceed'.tr),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   void _updateItemQuantity(int index, int delta) {
+    final item = _orderItems[index];
+    final newQty = item.quantity + delta;
+    if (delta > 0) {
+      final menuItem = ref
+          .read(menuProvider)
+          .items
+          .where((m) => m.id == item.menuItemId)
+          .firstOrNull;
+      final stock = menuItem?.stockQuantity;
+      if (stock != null &&
+          _selectedQuantityForMenuItem(item.menuItemId) + delta > stock) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'createOrder.outOfStockSelectionWarning'.trParams({
+                  'count': '$stock',
+                }),
+              ),
+              backgroundColor: AppColors.warningDark,
+            ),
+          );
+      }
+    }
+
     setState(() {
-      final item = _orderItems[index];
-      final newQty = item.quantity + delta;
       if (newQty > 0) {
         _orderItems[index] = item.copyWith(quantity: newQty);
       } else {
@@ -396,9 +506,20 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
   bool _validateForm() {
     if (!_formKey.currentState!.validate()) return false;
 
-    if (_selectedAddress == null ||
-        _selectedAddress!.street.isEmpty ||
-        _selectedAddress!.building.isEmpty) {
+    if (_phoneController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('validation.invalidPhone'.tr),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return false;
+    }
+
+    if (!_isPickup &&
+        (_selectedAddress == null ||
+            _selectedAddress!.street.isEmpty ||
+            _selectedAddress!.building.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('validation.enterStreetAndBuilding'.tr),
@@ -411,6 +532,80 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
     // Items are optional - no validation required for empty items list
 
     return true;
+  }
+
+  double _effectiveSubtotal(FoodPriceQuote? quote) =>
+      quote?.subtotalValue ?? _subtotal;
+
+  bool _isBelowMinimumOrder(
+    RestaurantModel? restaurant,
+    FoodPriceQuote? quote,
+  ) {
+    final minimum = restaurant?.minimumOrder ?? 0.0;
+    if (minimum <= 0 || _orderItems.isEmpty) return false;
+    return _effectiveSubtotal(quote) + 0.0001 < minimum;
+  }
+
+  Future<bool> _confirmBelowMinimumOrder({
+    required double subtotal,
+    required double minimum,
+  }) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('below-minimum-confirm-dialog'),
+        title: Row(
+          children: [
+            Icon(
+              Icons.warning_amber_rounded,
+              color: AppColors.warningDark,
+              size: 24.w,
+            ),
+            SizedBox(width: 8.w),
+            Expanded(
+              child: Text(
+                'orders.belowMinimumTitle'.tr,
+                style: TextStyle(
+                  fontSize: 17.sp,
+                  fontWeight: FontWeight.w700,
+                  color: isDark
+                      ? DarkColors.textPrimary
+                      : LightColors.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'orders.belowMinimumDialogBody'.trParams({
+            'subtotal': subtotal.toStringAsFixed(2),
+            'minimum': minimum.toStringAsFixed(2),
+          }),
+          style: TextStyle(
+            fontSize: 14.sp,
+            color: isDark
+                ? DarkColors.textSecondary
+                : LightColors.textSecondary,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('common.cancel'.tr),
+          ),
+          FilledButton(
+            key: const ValueKey('below-minimum-continue-button'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.warningDark,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('orders.createAnyway'.tr),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
   }
 
   Future<void> _showEmptyItemsReminder() async {
@@ -534,6 +729,21 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       return;
     }
 
+    if (_isBelowMinimumOrder(restaurant, pricingQuote)) {
+      final proceed = await _confirmBelowMinimumOrder(
+        subtotal: pricingQuote.subtotalValue,
+        minimum: restaurant.minimumOrder,
+      );
+      if (!proceed || !mounted) return;
+    }
+
+    final outOfStockNames = _outOfStockItemNames();
+    final allowOutOfStock = outOfStockNames.isNotEmpty;
+    if (allowOutOfStock) {
+      final proceed = await _confirmOutOfStockSubmit(outOfStockNames);
+      if (!proceed || !mounted) return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
@@ -543,6 +753,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       // Build the order create request from the validated form fields
       final request = FoodCheckoutRequest(
         restaurantId: restaurantId,
+        fulfillmentType: _fulfillmentType,
         customerName: _customerNameController.text.trim(),
         customerPhoneNumber: _fullCustomerPhoneNumber(),
         subtotalAmount: pricingQuote.subtotalAmount,
@@ -550,20 +761,27 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
             ? pricingQuote.discountAmount
             : null,
         deliveryFee: pricingQuote.deliveryFee,
-        tip: _tips > 0 ? _tips.toStringAsFixed(2) : null,
+        tip: !_isPickup && _tips > 0 ? _tips.toStringAsFixed(2) : null,
         totalAmount: pricingQuote.totalAmount,
         isManual: true,
-        isPaid: _isPaid,
-        requestedVehicleType: _selectedVehicleType,
-        requestedDeliveryType: _selectedVehicleType,
-        dropoffAddressData: OrderAddressData.fromAddressModel(
-          _selectedAddress!,
-          label: _customerAddressLabel(),
-        ),
+        isPaid: _isPickup ? false : _isPaid,
+        requestedVehicleType: _isPickup ? null : _selectedVehicleType,
+        requestedDeliveryType: _isPickup ? null : _selectedVehicleType,
+        dropoffAddressData: _isPickup || _selectedAddress == null
+            ? null
+            : OrderAddressData.fromAddressModel(
+                _selectedAddress!,
+                label: _customerAddressLabel(),
+              ),
         items: cartItems,
         couponId: selectedCoupon != null
             ? int.tryParse(selectedCoupon.id)
             : null,
+        couponCode: selectedCoupon?.code,
+        notes: _notesController.text.trim().isEmpty
+            ? null
+            : _notesController.text.trim(),
+        allowOutOfStock: allowOutOfStock,
       );
 
       // Create the order
@@ -575,8 +793,9 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       setState(() => _isLoading = false);
 
       if (createdOrder != null) {
-        // Refresh the orders list so the new order appears immediately
+        // Refresh orders and catalog stock immediately after order creation.
         ref.read(ordersProvider.notifier).refreshOrders();
+        ref.read(menuProvider.notifier).refresh();
 
         markAsSaved();
         context.pop();
@@ -697,7 +916,8 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
   }
 
   String _friendlyPricingError(String error) {
-    final normalized = error.toLowerCase();
+    final trimmed = error.trim();
+    final normalized = trimmed.toLowerCase();
 
     if (normalized.contains('address') &&
         (normalized.contains('customer') ||
@@ -735,6 +955,21 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       );
     }
 
+    // Preserve concise human-readable backend validation messages (e.g.
+    // insufficient stock, out of stock, invalid coupon, min-price).
+    final looksTechnical =
+        trimmed.startsWith('{') ||
+        trimmed.startsWith('[') ||
+        normalized.contains('dioexception') ||
+        normalized.contains('exception:') ||
+        normalized.contains('socketexception') ||
+        normalized.contains('formatexception') ||
+        normalized.contains('<html') ||
+        normalized.contains('stack trace');
+    if (trimmed.isNotEmpty && trimmed.length <= 240 && !looksTechnical) {
+      return trimmed;
+    }
+
     return _trOr(
       'orders.pricingError',
       "We couldn't update the order total. Please check the order details and try again.",
@@ -750,7 +985,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
         int.tryParse(selectedRestaurant.id) == null ||
         int.tryParse(selectedRestaurant.id)! <= 0) {
       requirements.add('validation.noRestaurantSelected'.tr);
-    } else if (!_hasRestaurantCoordinates(selectedRestaurant)) {
+    } else if (!_isPickup && !_hasRestaurantCoordinates(selectedRestaurant)) {
       requirements.add(
         _trOr(
           'orders.pricingPickupRequired',
@@ -759,25 +994,27 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       );
     }
 
-    final address = _selectedAddress;
-    if (address == null) {
-      requirements.add(
-        _trOr(
-          'orders.pricingAddressRequired',
-          'Enter the delivery address to calculate pricing.',
-        ),
-      );
-    } else {
-      if (address.street.isEmpty || address.building.isEmpty) {
-        requirements.add('validation.enterStreetAndBuilding'.tr);
-      }
-      if (!_hasAddressCoordinates(address)) {
+    if (!_isPickup) {
+      final address = _selectedAddress;
+      if (address == null) {
         requirements.add(
           _trOr(
-            'orders.pricingAddressCoordinatesRequired',
-            'Select a delivery address suggestion so distance can be calculated.',
+            'orders.pricingAddressRequired',
+            'Enter the delivery address to calculate pricing.',
           ),
         );
+      } else {
+        if (address.street.isEmpty || address.building.isEmpty) {
+          requirements.add('validation.enterStreetAndBuilding'.tr);
+        }
+        if (!_hasAddressCoordinates(address)) {
+          requirements.add(
+            _trOr(
+              'orders.pricingAddressCoordinatesRequired',
+              'Select a delivery address suggestion so distance can be calculated.',
+            ),
+          );
+        }
       }
     }
 
@@ -804,15 +1041,34 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
     }
 
     final restaurantId = int.tryParse(selectedRestaurant.id);
+    if (restaurantId == null || restaurantId <= 0) {
+      return null;
+    }
+
+    final allowOutOfStock = _outOfStockItemNames().isNotEmpty;
+
+    if (_isPickup) {
+      return FoodPricePreviewRequest(
+        restaurantId: restaurantId,
+        fulfillmentType: 'PICKUP',
+        pickupAddressData: _hasRestaurantCoordinates(selectedRestaurant)
+            ? OrderAddressData.fromRestaurant(selectedRestaurant)
+            : null,
+        tip: '0.00',
+        couponCode: _selectedCoupon?.code,
+        items: _buildCartItems(),
+        allowOutOfStock: allowOutOfStock,
+      );
+    }
+
     final dropoffAddressData = _buildDropoffAddressData();
-    if (restaurantId == null ||
-        restaurantId <= 0 ||
-        dropoffAddressData == null) {
+    if (dropoffAddressData == null) {
       return null;
     }
 
     return FoodPricePreviewRequest(
       restaurantId: restaurantId,
+      fulfillmentType: 'DELIVERY',
       pickupAddressData: OrderAddressData.fromRestaurant(selectedRestaurant),
       dropoffAddressData: dropoffAddressData,
       tip: _tips.toStringAsFixed(2),
@@ -820,6 +1076,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       items: _buildCartItems(),
       requestedVehicleType: _selectedVehicleType,
       requestedDeliveryType: _selectedVehicleType,
+      allowOutOfStock: allowOutOfStock,
     );
   }
 
@@ -1138,7 +1395,14 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
                 ),
             ],
           ),
-          if (distanceLabel != null || etaLabel != null) ...[
+          if (_isPickup) ...[
+            SizedBox(height: 12.h),
+            _PricingMetricChip(
+              icon: Icons.storefront_rounded,
+              label: 'orders.inStorePickup'.tr,
+              isDark: isDark,
+            ),
+          ] else if (distanceLabel != null || etaLabel != null) ...[
             SizedBox(height: 12.h),
             Wrap(
               spacing: 8.w,
@@ -1171,8 +1435,10 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
             value: pricingQuote.deliveryFeeValue,
             isDark: isDark,
           ),
-          SizedBox(height: 8.h),
-          _SummaryRow(label: 'orders.tips'.tr, value: _tips, isDark: isDark),
+          if (!_isPickup) ...[
+            SizedBox(height: 8.h),
+            _SummaryRow(label: 'orders.tips'.tr, value: _tips, isDark: isDark),
+          ],
           if (pricingQuote.hasDiscount) ...[
             SizedBox(height: 8.h),
             _DiscountRow(
@@ -1273,6 +1539,14 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       return;
     }
 
+    if (_isBelowMinimumOrder(restaurant, pricingQuote)) {
+      final proceed = await _confirmBelowMinimumOrder(
+        subtotal: pricingQuote.subtotalValue,
+        minimum: restaurant?.minimumOrder ?? 0.0,
+      );
+      if (!proceed || !mounted) return;
+    }
+
     final restaurantId =
         int.tryParse(restaurant?.id ?? order.restaurantId ?? '') ??
         order.restaurant?.id;
@@ -1284,6 +1558,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
       final selectedCoupon = _selectedCoupon;
       final request = OrderUpdateRequest(
         orderType: 'FOOD',
+        fulfillmentType: _fulfillmentType,
         restaurantId: restaurantId,
         customerName: _customerNameController.text.trim(),
         customerPhoneNumber: _fullCustomerPhoneNumber(),
@@ -1293,17 +1568,20 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
             ? pricingQuote.discountAmount
             : '0.00',
         deliveryFee: pricingQuote.deliveryFee,
-        tip: _tips > 0 ? _tips.toStringAsFixed(2) : '0.00',
+        tip: !_isPickup && _tips > 0 ? _tips.toStringAsFixed(2) : '0.00',
         totalAmount: pricingQuote.totalAmount,
         isManual: true,
         isPaid: _isPaid,
-        requestedVehicleType: _selectedVehicleType,
-        requestedDeliveryType: _selectedVehicleType,
-        dropoffAddressData: OrderAddressData.fromAddressModel(
-          _selectedAddress!,
-          label: _customerAddressLabel(),
-        ),
+        requestedVehicleType: _isPickup ? null : _selectedVehicleType,
+        requestedDeliveryType: _isPickup ? null : _selectedVehicleType,
+        dropoffAddressData: _isPickup || _selectedAddress == null
+            ? null
+            : OrderAddressData.fromAddressModel(
+                _selectedAddress!,
+                label: _customerAddressLabel(),
+              ),
         items: cartItems.isEmpty ? null : cartItems,
+        notes: _notesController.text.trim(),
         includeCoupon: selectedCoupon != null,
         couponId: selectedCoupon != null
             ? int.tryParse(selectedCoupon.id)
@@ -1401,6 +1679,10 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
         pricingRequirements.isEmpty &&
         pricingQuote != null &&
         !customerOrdersState.isPreviewLoading;
+    final isBelowMinimum = _isBelowMinimumOrder(
+      selectedRestaurant,
+      pricingQuote,
+    );
 
     if (pricingRequest != null &&
         customerOrdersState.previewFingerprint != pricingRequest.fingerprint &&
@@ -1480,6 +1762,37 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
                             SizedBox(height: 24.h),
                           ],
 
+                          // Fulfillment mode selector (Delivery vs In-Store Pickup)
+                          _SectionTitle(
+                            title: 'orders.fulfillmentMode'.tr,
+                            isDark: isDark,
+                          ),
+                          SizedBox(height: 10.h),
+                          _FulfillmentTypeSelector(
+                            key: const ValueKey('fulfillment-type-selector'),
+                            value: _fulfillmentType,
+                            enabled: !_isEditMode,
+                            isDark: isDark,
+                            onChanged: (nextType) {
+                              if (nextType == _fulfillmentType) return;
+                              setState(() {
+                                _fulfillmentType = nextType;
+                                if (_isPickup) {
+                                  _tipsController.text = '0.00';
+                                } else {
+                                  _selectedVehicleType ??= VehicleType.bike;
+                                }
+                              });
+                              markAsChanged();
+                              _schedulePricingPreview(
+                                immediate: true,
+                                restaurant: selectedRestaurant,
+                              );
+                            },
+                          ),
+
+                          SizedBox(height: 24.h),
+
                           // Customer Information Section
                           _SectionTitle(
                             title: 'orders.customerInfo'.tr,
@@ -1526,33 +1839,46 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
 
                           SizedBox(height: 24.h),
 
-                          // Delivery Address Section
-                          _SectionTitle(
-                            title: 'orders.deliveryAddress'.tr,
-                            isDark: isDark,
-                          ),
-                          SizedBox(height: 4.h),
-                          Text(
-                            'address.enterManually'.tr,
-                            style: TextStyle(
-                              fontSize: 12.sp,
-                              color: isDark
-                                  ? DarkColors.textTertiary
-                                  : LightColors.textTertiary,
+                          if (_isPickup) ...[
+                            _SectionTitle(
+                              title: 'orders.pickupLocation'.tr,
+                              isDark: isDark,
                             ),
-                          ),
-                          SizedBox(height: 12.h),
+                            SizedBox(height: 10.h),
+                            _PickupStoreInfoCard(
+                              key: const ValueKey('pickup-store-info-card'),
+                              restaurant: selectedRestaurant,
+                              isDark: isDark,
+                            ),
+                          ] else ...[
+                            // Delivery Address Section
+                            _SectionTitle(
+                              title: 'orders.deliveryAddress'.tr,
+                              isDark: isDark,
+                            ),
+                            SizedBox(height: 4.h),
+                            Text(
+                              'address.enterManually'.tr,
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                color: isDark
+                                    ? DarkColors.textTertiary
+                                    : LightColors.textTertiary,
+                              ),
+                            ),
+                            SizedBox(height: 12.h),
 
-                          AddressSearchWidget(
-                            initialAddress: _selectedAddress,
-                            onAddressSelected: (address) {
-                              setState(() {
-                                _selectedAddress = address;
-                              });
-                              markAsChanged();
-                              _schedulePricingPreview();
-                            },
-                          ),
+                            AddressSearchWidget(
+                              initialAddress: _selectedAddress,
+                              onAddressSelected: (address) {
+                                setState(() {
+                                  _selectedAddress = address;
+                                });
+                                markAsChanged();
+                                _schedulePricingPreview();
+                              },
+                            ),
+                          ],
 
                           SizedBox(height: 24.h),
 
@@ -1597,28 +1923,30 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
 
                           SizedBox(height: 24.h),
 
-                          // Delivery Options Section
-                          _SectionTitle(
-                            title: 'orders.deliveryOptions'.tr,
-                            isDark: isDark,
-                          ),
-                          SizedBox(height: 12.h),
+                          if (!_isPickup) ...[
+                            // Delivery Options Section
+                            _SectionTitle(
+                              title: 'orders.deliveryOptions'.tr,
+                              isDark: isDark,
+                            ),
+                            SizedBox(height: 12.h),
 
-                          // Vehicle Type dropdown
-                          _VehicleTypeDropdown(
-                            label: 'orders.requestedVehicleType'.tr,
-                            value: _selectedVehicleType,
-                            onChanged: (value) {
-                              setState(() {
-                                _selectedVehicleType = value;
-                              });
-                              markAsChanged();
-                              _schedulePricingPreview();
-                            },
-                            isDark: isDark,
-                          ),
+                            // Vehicle Type dropdown
+                            _VehicleTypeDropdown(
+                              label: 'orders.requestedVehicleType'.tr,
+                              value: _selectedVehicleType,
+                              onChanged: (value) {
+                                setState(() {
+                                  _selectedVehicleType = value;
+                                });
+                                markAsChanged();
+                                _schedulePricingPreview();
+                              },
+                              isDark: isDark,
+                            ),
 
-                          SizedBox(height: 24.h),
+                            SizedBox(height: 24.h),
+                          ],
 
                           // Coupon Section
                           _SectionTitle(
@@ -1643,72 +1971,97 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
 
                           SizedBox(height: 24.h),
 
-                          // Payment Section
-                          _SectionTitle(
-                            title: 'orders.payment'.tr,
-                            isDark: isDark,
-                          ),
-                          SizedBox(height: 12.h),
+                          if (!_isPickup || _isEditMode) ...[
+                            // Payment Section
+                            _SectionTitle(
+                              title: 'orders.payment'.tr,
+                              isDark: isDark,
+                            ),
+                            SizedBox(height: 12.h),
+
+                            if (!_isPickup) ...[
+                              AppTextField(
+                                controller: _tipsController,
+                                label: 'orders.tips'.tr,
+                                hint: '0.00',
+                                prefixIcon: Icons.volunteer_activism,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                onChanged: (_) {
+                                  setState(() {});
+                                  markAsChanged();
+                                  _schedulePricingPreview();
+                                },
+                              ),
+                              SizedBox(height: 16.h),
+                            ],
+
+                            // Paid checkbox
+                            AppCard(
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: CheckboxListTile(
+                                  value: _isPaid,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _isPaid = value ?? false;
+                                    });
+                                    markAsChanged();
+                                  },
+                                  title: Text(
+                                    'orders.isPaid'.tr,
+                                    style: TextStyle(
+                                      fontSize: 14.sp,
+                                      fontWeight: FontWeight.w500,
+                                      color: isDark
+                                          ? DarkColors.textPrimary
+                                          : LightColors.textPrimary,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    _isPaid
+                                        ? 'orders.paymentReceived'.tr
+                                        : 'orders.paymentPending'.tr,
+                                    style: TextStyle(
+                                      fontSize: 12.sp,
+                                      color: _isPaid
+                                          ? AppColors.success
+                                          : AppColors.warning,
+                                    ),
+                                  ),
+                                  secondary: Icon(
+                                    _isPaid
+                                        ? Icons.check_circle
+                                        : Icons.pending,
+                                    color: _isPaid
+                                        ? AppColors.success
+                                        : AppColors.warning,
+                                  ),
+                                  controlAffinity:
+                                      ListTileControlAffinity.trailing,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
+                            ),
+
+                            SizedBox(height: 24.h),
+                          ],
 
                           AppTextField(
-                            controller: _tipsController,
-                            label: 'orders.tips'.tr,
-                            hint: '0.00',
-                            prefixIcon: Icons.volunteer_activism,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            onChanged: (_) {
-                              setState(() {});
-                              markAsChanged();
-                              _schedulePricingPreview();
-                            },
+                            key: const ValueKey('manual-order-notes-input'),
+                            controller: _notesController,
+                            label: _isPickup
+                                ? 'orders.pickupNotes'.tr
+                                : 'orders.orderNotes'.tr,
+                            hint: _isPickup
+                                ? 'orders.pickupNotesHint'.tr
+                                : 'orders.deliveryNotesHint'.tr,
+                            prefixIcon: Icons.note_alt_outlined,
+                            maxLines: 2,
+                            minLines: 1,
                           ),
-
-                          SizedBox(height: 16.h),
-
-                          // Paid checkbox
-                          AppCard(
-                            child: CheckboxListTile(
-                              value: _isPaid,
-                              onChanged: (value) {
-                                setState(() {
-                                  _isPaid = value ?? false;
-                                });
-                                markAsChanged();
-                              },
-                              title: Text(
-                                'orders.isPaid'.tr,
-                                style: TextStyle(
-                                  fontSize: 14.sp,
-                                  fontWeight: FontWeight.w500,
-                                  color: isDark
-                                      ? DarkColors.textPrimary
-                                      : LightColors.textPrimary,
-                                ),
-                              ),
-                              subtitle: Text(
-                                _isPaid
-                                    ? 'orders.paymentReceived'.tr
-                                    : 'orders.paymentPending'.tr,
-                                style: TextStyle(
-                                  fontSize: 12.sp,
-                                  color: _isPaid
-                                      ? AppColors.success
-                                      : AppColors.warning,
-                                ),
-                              ),
-                              secondary: Icon(
-                                _isPaid ? Icons.check_circle : Icons.pending,
-                                color: _isPaid
-                                    ? AppColors.success
-                                    : AppColors.warning,
-                              ),
-                              controlAffinity: ListTileControlAffinity.trailing,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                          ),
-
                           SizedBox(height: 24.h),
 
                           // Order Summary
@@ -1724,6 +2077,17 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen>
                             pricingRequirements: pricingRequirements,
                             pricingQuote: pricingQuote,
                           ),
+                          if (isBelowMinimum) ...[
+                            SizedBox(height: 12.h),
+                            _BelowMinimumWarningBanner(
+                              key: const ValueKey(
+                                'below-minimum-order-warning',
+                              ),
+                              subtotal: _effectiveSubtotal(pricingQuote),
+                              minimum: selectedRestaurant!.minimumOrder,
+                              isDark: isDark,
+                            ),
+                          ],
 
                           SizedBox(height: 24.h),
 
@@ -2611,9 +2975,13 @@ class _OrderItemCardState extends State<_OrderItemCard> {
 
 /// Bottom sheet for selecting items from menu
 class _AddItemBottomSheet extends ConsumerStatefulWidget {
-  const _AddItemBottomSheet({required this.onItemAdded});
+  const _AddItemBottomSheet({
+    required this.onItemAdded,
+    this.existingQuantitiesByItemId = const {},
+  });
 
   final ValueChanged<OrderItemModel> onItemAdded;
+  final Map<String, int> existingQuantitiesByItemId;
 
   @override
   ConsumerState<_AddItemBottomSheet> createState() =>
@@ -2626,6 +2994,14 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
   String? _selectedCategoryId;
   menu.MenuItemModel? _selectedItem;
   int _quantity = 1;
+
+  int? _remainingStock(menu.MenuItemModel item) {
+    final stock = item.stockQuantity;
+    if (stock == null) return null;
+    final alreadyAdded = widget.existingQuantitiesByItemId[item.id] ?? 0;
+    final remaining = stock - alreadyAdded;
+    return remaining < 0 ? 0 : remaining;
+  }
 
   @override
   void dispose() {
@@ -2640,6 +3016,22 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
         context,
       ).showSnackBar(SnackBar(content: Text('orders.selectItemFromMenu'.tr)));
       return;
+    }
+
+    final remaining = _remainingStock(_selectedItem!);
+    if (remaining != null && _quantity > remaining) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'createOrder.outOfStockSelectionWarning'.trParams({
+                'count': '$remaining',
+              }),
+            ),
+            backgroundColor: AppColors.warningDark,
+          ),
+        );
     }
 
     final item = OrderItemModel(
@@ -2661,9 +3053,9 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
     final menuState = ref.watch(menuProvider);
     final categories = menuState.categories;
 
-    // Filter items based on search and category
+    // Filter items based on effective availability, search, and category
     List<menu.MenuItemModel> filteredItems = menuState.items
-        .where((item) => item.isAvailable)
+        .where((item) => item.effectiveAvailability)
         .toList();
 
     if (_selectedCategoryId != null) {
@@ -2849,8 +3241,10 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
+        final remaining = _remainingStock(item);
         return _MenuItemTile(
           item: item,
+          remainingStock: remaining,
           isDark: isDark,
           onTap: () => setState(() {
             _selectedItem = item;
@@ -2863,6 +3257,8 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
 
   Widget _buildSelectedItemDetails(bool isDark) {
     final item = _selectedItem!;
+    final remaining = _remainingStock(item);
+    final exceedsStock = remaining != null && _quantity > remaining;
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: 16.w),
@@ -2957,13 +3353,30 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
                         ),
                       ],
                       SizedBox(height: 4.h),
-                      Text(
-                        '€${item.price.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                      Row(
+                        children: [
+                          Text(
+                            '€${item.price.toStringAsFixed(2)}',
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                          if (remaining != null) ...[
+                            SizedBox(width: 8.w),
+                            Text(
+                              '· ${'menu.stockLeft'.trParams({'count': '$remaining'})}',
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? DarkColors.textSecondary
+                                    : LightColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),
@@ -3025,6 +3438,42 @@ class _AddItemBottomSheetState extends ConsumerState<_AddItemBottomSheet> {
               ),
             ],
           ),
+          if (exceedsStock) ...[
+            SizedBox(height: 10.h),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(10.w),
+              decoration: BoxDecoration(
+                color: AppColors.warning.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10.r),
+                border: Border.all(
+                  color: AppColors.warningDark.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    size: 16.w,
+                    color: AppColors.warningDark,
+                  ),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: Text(
+                      'createOrder.outOfStockSelectionWarning'.trParams({
+                        'count': '$remaining',
+                      }),
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.warningDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           SizedBox(height: 16.h),
 
@@ -3068,18 +3517,28 @@ class _MenuItemTile extends StatelessWidget {
     required this.item,
     required this.isDark,
     required this.onTap,
+    this.remainingStock,
   });
 
   final menu.MenuItemModel item;
   final bool isDark;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final int? remainingStock;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.only(bottom: 8.h),
-      child: ListTile(
-        onTap: onTap,
+    final isDepleted = remainingStock != null && remainingStock! <= 0;
+    final stockLabel = remainingStock == null
+        ? null
+        : (isDepleted
+              ? 'menu.outOfStock'.tr
+              : 'menu.stockLeft'.trParams({'count': '$remainingStock'}));
+    return Opacity(
+      opacity: isDepleted ? 0.85 : 1.0,
+      child: Card(
+        margin: EdgeInsets.only(bottom: 8.h),
+        child: ListTile(
+          onTap: onTap,
         leading: item.imageUrl != null
             ? ClipRRect(
                 borderRadius: BorderRadius.circular(8.r),
@@ -3127,17 +3586,33 @@ class _MenuItemTile extends StatelessWidget {
             color: isDark ? DarkColors.textPrimary : LightColors.textPrimary,
           ),
         ),
-        subtitle: Text(
-          item.description ?? '',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12.sp,
-            color: isDark
-                ? DarkColors.textSecondary
-                : LightColors.textSecondary,
-          ),
-        ),
+        subtitle: stockLabel != null
+            ? Text(
+                (item.description?.trim().isNotEmpty ?? false)
+                    ? '${item.description!.trim()} · $stockLabel'
+                    : stockLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.sp,
+                  color: isDepleted
+                      ? AppColors.error
+                      : (isDark
+                            ? DarkColors.textSecondary
+                            : LightColors.textSecondary),
+                ),
+              )
+            : Text(
+                item.description ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.sp,
+                  color: isDark
+                      ? DarkColors.textSecondary
+                      : LightColors.textSecondary,
+                ),
+              ),
         trailing: Text(
           '€${item.price.toStringAsFixed(2)}',
           style: TextStyle(
@@ -3145,6 +3620,293 @@ class _MenuItemTile extends StatelessWidget {
             color: Theme.of(context).colorScheme.primary,
           ),
         ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FulfillmentTypeSelector extends StatelessWidget {
+  const _FulfillmentTypeSelector({
+    super.key,
+    required this.value,
+    required this.enabled,
+    required this.isDark,
+    required this.onChanged,
+  });
+
+  final String value;
+  final bool enabled;
+  final bool isDark;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    return Row(
+      children: [
+        Expanded(
+          child: _FulfillmentOptionCard(
+            key: const ValueKey('fulfillment-option-DELIVERY'),
+            icon: Icons.delivery_dining_rounded,
+            label: 'orders.fulfillmentDelivery'.tr,
+            isSelected: value == 'DELIVERY',
+            enabled: enabled,
+            accentColor: primaryColor,
+            isDark: isDark,
+            onTap: () => onChanged('DELIVERY'),
+          ),
+        ),
+        SizedBox(width: 10.w),
+        Expanded(
+          child: _FulfillmentOptionCard(
+            key: const ValueKey('fulfillment-option-PICKUP'),
+            icon: Icons.storefront_rounded,
+            label: 'orders.fulfillmentPickup'.tr,
+            isSelected: value == 'PICKUP',
+            enabled: enabled,
+            accentColor: AppColors.info,
+            isDark: isDark,
+            onTap: () => onChanged('PICKUP'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FulfillmentOptionCard extends StatelessWidget {
+  const _FulfillmentOptionCard({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.isSelected,
+    required this.enabled,
+    required this.accentColor,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool isSelected;
+  final bool enabled;
+  final Color accentColor;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = isSelected
+        ? accentColor
+        : (isDark ? DarkColors.border : LightColors.border);
+    final bgColor = isSelected
+        ? accentColor.withValues(alpha: isDark ? 0.18 : 0.10)
+        : (isDark ? DarkColors.surface : LightColors.surface);
+    final fgColor = isSelected
+        ? accentColor
+        : (isDark ? DarkColors.textSecondary : LightColors.textSecondary);
+
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.65,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(12.r),
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(12.r),
+              border: Border.all(
+                color: borderColor,
+                width: isSelected ? 1.5 : 0.8,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 19.w, color: fgColor),
+                SizedBox(width: 8.w),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5.sp,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      color: isSelected
+                          ? (isDark
+                                ? DarkColors.textPrimary
+                                : LightColors.textPrimary)
+                          : fgColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PickupStoreInfoCard extends StatelessWidget {
+  const _PickupStoreInfoCard({
+    super.key,
+    required this.restaurant,
+    required this.isDark,
+  });
+
+  final RestaurantModel? restaurant;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final storeName = restaurant?.name.trim().isNotEmpty == true
+        ? restaurant!.name.trim()
+        : 'orders.pickupAtStoreFallback'.tr;
+    final address = restaurant?.fullAddress.trim();
+
+    return Container(
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: AppColors.info.withValues(alpha: isDark ? 0.15 : 0.08),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(
+          color: AppColors.info.withValues(alpha: 0.35),
+          width: 0.9,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: EdgeInsets.all(8.w),
+            decoration: BoxDecoration(
+              color: AppColors.info.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(9.r),
+            ),
+            child: Icon(
+              Icons.storefront_rounded,
+              color: AppColors.info,
+              size: 20.w,
+            ),
+          ),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  storeName,
+                  style: TextStyle(
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? DarkColors.textPrimary
+                        : LightColors.textPrimary,
+                  ),
+                ),
+                if (address != null && address.isNotEmpty) ...[
+                  SizedBox(height: 2.h),
+                  Text(
+                    address,
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      color: isDark
+                          ? DarkColors.textSecondary
+                          : LightColors.textSecondary,
+                    ),
+                  ),
+                ],
+                SizedBox(height: 6.h),
+                Text(
+                  'orders.pickupAtStoreNote'.trParams({'store': storeName}),
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    height: 1.35,
+                    color: isDark
+                        ? DarkColors.textSecondary
+                        : LightColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BelowMinimumWarningBanner extends StatelessWidget {
+  const _BelowMinimumWarningBanner({
+    super.key,
+    required this.subtotal,
+    required this.minimum,
+    required this.isDark,
+  });
+
+  final double subtotal;
+  final double minimum;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(12.w),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: isDark ? 0.16 : 0.10),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(
+          color: AppColors.warning.withValues(alpha: 0.40),
+          width: 0.9,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.warning_amber_rounded,
+            size: 20.w,
+            color: AppColors.warningDark,
+          ),
+          SizedBox(width: 10.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'orders.belowMinimumTitle'.tr,
+                  style: TextStyle(
+                    fontSize: 13.5.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.warningDark,
+                  ),
+                ),
+                SizedBox(height: 3.h),
+                Text(
+                  'orders.belowMinimumBanner'.trParams({
+                    'subtotal': subtotal.toStringAsFixed(2),
+                    'minimum': minimum.toStringAsFixed(2),
+                  }),
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    height: 1.35,
+                    color: isDark
+                        ? DarkColors.textSecondary
+                        : LightColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
