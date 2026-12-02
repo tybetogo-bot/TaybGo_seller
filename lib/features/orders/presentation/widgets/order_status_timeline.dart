@@ -179,7 +179,7 @@ class OrderStatusTimeline extends StatelessWidget {
                               borderRadius: BorderRadius.circular(4.r),
                             ),
                             child: Text(
-                              'Current',
+                              'orders.timeline.current'.tr,
                               style: TextStyle(
                                 fontSize: 10.sp,
                                 fontWeight: FontWeight.w600,

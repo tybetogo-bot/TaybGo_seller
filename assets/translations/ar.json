@@ -41,7 +41,8 @@
     "required": "مطلوب",
     "missing": "مفقود",
     "all": "الكل",
-    "refresh": "تحديث"
+    "refresh": "تحديث",
+    "goHome": "الذهاب للرئيسية"
   },
   "auth": {
     "phoneNumber": "رقم الهاتف",
@@ -77,7 +78,13 @@
     "sendResetLink": "إرسال رابط الاستعادة",
     "backToLogin": "العودة لتسجيل الدخول",
     "emailGateTitle": "أضف بريدك الإلكتروني",
-    "emailGateSubtitle": "مطلوب بريد إلكتروني صالح لإرسال الكشوفات الشهرية وإشعارات الحساب."
+    "emailGateSubtitle": "مطلوب بريد إلكتروني صالح لإرسال الكشوفات الشهرية وإشعارات الحساب.",
+    "forgotPasswordTitle": "هل نسيت كلمة المرور؟",
+    "forgotPasswordSubtitle": "أدخل عنوان بريدك الإلكتروني وسنرسل لك رابطاً لإعادة تعيين كلمة المرور.",
+    "checkYourEmail": "تحقق من بريدك الإلكتروني",
+    "resetLinkSentTo": "لقد أرسلنا رابط إعادة تعيين كلمة المرور إلى\n{email}",
+    "didNotReceiveEmailTryAgain": "لم يصلك البريد؟ حاول مرة أخرى",
+    "alreadyHaveAccount": "لديك حساب بالفعل؟"
   },
   "update": {
     "requiredTitle": "التحديث مطلوب",
@@ -131,7 +138,11 @@
       "otpDisabledForSeller": "تسجيل الدخول بالرمز غير متاح للبائعين. استخدم كلمة المرور.",
       "forbidden": "تم رفض الوصول. ليس لديك صلاحية.",
       "sessionExpired": "انتهت جلستك. يرجى تسجيل الدخول مرة أخرى."
-    }
+    },
+    "generic": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
+    "unauthorized": "وصول غير مصرح به. يرجى تسجيل الدخول مرة أخرى.",
+    "pageNotFound": "الصفحة غير موجودة",
+    "unknown": "خطأ غير معروف"
   },
   "navigation": {
     "home": "الرئيسية",
@@ -204,7 +215,8 @@
       "delivered": "تم التسليم",
       "restaurantDelivered": "تم التوصيل بواسطة المطعم",
       "rejected": "مرفوض",
-      "cancelled": "ملغي"
+      "cancelled": "ملغي",
+      "expired": "منتهي الصلاحية"
     },
     "requestDriver": "طلب سائق",
     "markRestaurantDelivered": "وضع علامة تم التوصيل بواسطة المطعم",
@@ -401,7 +413,42 @@
       "shareReceipt": "مشاركة الإيصال",
       "saveToDevice": "حفظ على الجهاز",
       "receiptSaved": "تم حفظ الإيصال",
-      "thankYou": "شكراً لطلبك!"
+      "thankYou": "شكراً لطلبك!",
+      "headerTitle": "إيصال الطلب",
+      "orderNumber": "طلب #{id}",
+      "customerInformation": "معلومات العميل",
+      "name": "الاسم",
+      "phone": "الهاتف",
+      "inStorePickup": "الاستلام من المتجر",
+      "pickupAtCounter": "الاستلام من كاونتر المتجر",
+      "deliveryAddress": "عنوان التوصيل",
+      "orderItems": "عناصر الطلب",
+      "qty": "الكمية",
+      "item": "الصنف",
+      "price": "السعر",
+      "unknownItem": "صنف غير معروف",
+      "paymentSummary": "ملخص الدفع",
+      "subtotal": "المجموع الفرعي",
+      "deliveryFee": "رسوم التوصيل",
+      "discount": "الخصم",
+      "tip": "إكرامية",
+      "total": "الإجمالي",
+      "giftCardFull": "بطاقة هدية (تغطية كاملة)",
+      "giftCardApplied": "بطاقة هدية مطبقة",
+      "cardPaid": "مدفوع بالبطاقة",
+      "cardDue": "المستحق بالبطاقة",
+      "cashPaid": "مدفوع نقداً",
+      "cashDue": "المستحق نقداً",
+      "paidWithGiftCard": "مدفوع ببطاقة هدية",
+      "paidOnline": "مدفوع إلكترونياً",
+      "pickupNotes": "ملاحظات الاستلام",
+      "orderNotes": "ملاحظات الطلب",
+      "driverInformation": "معلومات السائق",
+      "poweredBy": "مدعوم من TaybGo",
+      "sheetTitle": "الإيصال - طلب #{id}",
+      "printingUnavailable": "الطباعة غير متاحة. جارٍ التنزيل بدلاً من ذلك...",
+      "downloaded": "تم تنزيل الإيصال",
+      "savedTo": "تم حفظ الإيصال في: {path}"
     },
     "scan": {
       "title": "مسح ذكي بالذكاء الاصطناعي",
@@ -600,6 +647,9 @@
       "waitCustomer": "الانتظار",
       "proceedResolve": "متابعة / معالجة",
       "resolveInDetailsHint": "العميل لم يرد على التعديل بعد. راجع التفاصيل للمتابعة أو المعالجة."
+    },
+    "timeline": {
+      "current": "الحالي"
     }
   },
   "address": {
@@ -835,7 +885,8 @@
     "ordersQuickTour": "جولة سريعة للطلبات",
     "ordersQuickTourDesc": "تعلّم أساسيات إدارة الطلبات (حوالي دقيقتين)",
     "menuQuickTour": "جولة سريعة للقائمة",
-    "menuQuickTourDesc": "أتقن إدارة القائمة (حوالي دقيقتين)"
+    "menuQuickTourDesc": "أتقن إدارة القائمة (حوالي دقيقتين)",
+    "documentationComingSoon": "التوثيق قريباً!"
   },
   "profile": {
     "title": "الملف الشخصي",
@@ -1299,14 +1350,21 @@
     "noItems": "لا توجد عناصر في هذا القسم",
     "errorLoading": "فشل تحميل القائمة",
     "retry": "إعادة المحاولة",
-    "restaurantNotFound": "المطعم غير موجود"
+    "restaurantNotFound": "المطعم غير موجود",
+    "ingredients": "المكونات",
+    "customizations": "التخصيصات",
+    "addOns": "الإضافات",
+    "removable": "قابل للإزالة"
   },
   "menuShare": {
     "title": "مشاركة القائمة",
     "qrCode": "امسح رمز QR لعرض القائمة العامة",
     "copyLink": "نسخ الرابط",
     "linkCopied": "تم نسخ الرابط!",
-    "previewMenu": "معاينة القائمة العامة"
+    "previewMenu": "معاينة القائمة العامة",
+    "tapToView": "اضغط لعرض رمز QR والرابط",
+    "copy": "نسخ",
+    "preview": "معاينة"
   },
   "kb": {
     "categories": {
@@ -1791,7 +1849,8 @@
     "errorPickingPhoto": "فشل اختيار الصورة",
     "errorPickingFile": "فشل اختيار الملف",
     "uploadInProgressWait": "يرجى الانتظار حتى يكتمل رفع المستند.",
-    "birthdate": "تاريخ الميلاد"
+    "birthdate": "تاريخ الميلاد",
+    "couldNotReadSelectedFile": "تعذر قراءة الملف المحدد."
   },
   "pendingReview": {
     "title": "قيد المراجعة",
@@ -1935,5 +1994,8 @@
   },
   "home": {
     "minOrderBadge": "الحد الأدنى €{amount}"
+  },
+  "splash": {
+    "sellerPortal": "بوابة البائع"
   }
 }

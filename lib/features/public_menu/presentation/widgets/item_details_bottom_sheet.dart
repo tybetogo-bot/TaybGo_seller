@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/currency/currency_provider.dart';
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../menu/data/models/menu_item_model.dart';
 
@@ -195,7 +196,7 @@ class ItemDetailsBottomSheet extends ConsumerWidget {
                           ),
                           SizedBox(width: 8.w),
                           Text(
-                            'Ingredients',
+                            'publicMenu.ingredients'.tr,
                             style: TextStyle(
                               fontSize: 18.sp,
                               fontWeight: FontWeight.bold,
@@ -256,7 +257,7 @@ class ItemDetailsBottomSheet extends ConsumerWidget {
                           ),
                           SizedBox(width: 8.w),
                           Text(
-                            'Customizations',
+                            'publicMenu.customizations'.tr,
                             style: TextStyle(
                               fontSize: 18.sp,
                               fontWeight: FontWeight.bold,
@@ -292,7 +293,7 @@ class ItemDetailsBottomSheet extends ConsumerWidget {
                                   ),
                                   SizedBox(width: 6.w),
                                   Text(
-                                    'Add-ons',
+                                    'publicMenu.addOns'.tr,
                                     style: TextStyle(
                                       fontSize: 15.sp,
                                       fontWeight: FontWeight.w600,
@@ -378,7 +379,7 @@ class ItemDetailsBottomSheet extends ConsumerWidget {
                                   ),
                                   SizedBox(width: 6.w),
                                   Text(
-                                    'Removable',
+                                    'publicMenu.removable'.tr,
                                     style: TextStyle(
                                       fontSize: 15.sp,
                                       fontWeight: FontWeight.w600,

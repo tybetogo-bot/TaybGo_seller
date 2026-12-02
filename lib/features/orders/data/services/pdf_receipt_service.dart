@@ -7,6 +7,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../data/models/order_model.dart';
 
 // Conditional imports for platform-specific functionality
@@ -73,177 +74,188 @@ class PdfReceiptService {
         ? order.total
         : (subtotal + deliveryFee - discountAmount + tip);
 
+    final isRtl = TranslationService.instance.currentLanguage == 'ar';
+    final statusLabel = _localizedStatusLabel(order.status);
+
     pdf.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
         build: (pw.Context context) {
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              // Header
-              _buildHeader(
-                restaurantName ?? 'TaybGo',
-                restaurantAddress,
-                restaurantPhone,
-              ),
-              pw.SizedBox(height: 24),
-
-              // Receipt title
-              pw.Center(
-                child: pw.Text(
-                  'ORDER RECEIPT',
-                  style: _style(fontSize: 18, bold: true),
+          return pw.Directionality(
+            textDirection: isRtl ? pw.TextDirection.rtl : pw.TextDirection.ltr,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                // Header
+                _buildHeader(
+                  restaurantName ?? 'app.name'.tr,
+                  restaurantAddress,
+                  restaurantPhone,
                 ),
-              ),
-              pw.SizedBox(height: 8),
+                pw.SizedBox(height: 24),
 
-              // Order ID and Date
-              pw.Center(
-                child: pw.Text(
-                  'Order #${order.id}',
-                  style: _style(
-                    fontSize: 14,
-                    bold: true,
-                    color: PdfColors.grey700,
-                  ),
-                ),
-              ),
-              pw.SizedBox(height: 4),
-              pw.Center(
-                child: pw.Text(
-                  _formatDateTime(order.createdAt),
-                  style: _style(fontSize: 11, color: PdfColors.grey600),
-                ),
-              ),
-              pw.SizedBox(height: 16),
-
-              // Status badge
-              pw.Center(
-                child: pw.Container(
-                  padding: const pw.EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: pw.BoxDecoration(
-                    color: _getStatusColor(order.status),
-                    borderRadius: pw.BorderRadius.circular(4),
-                  ),
+                // Receipt title
+                pw.Center(
                   child: pw.Text(
-                    order.status.displayName.toUpperCase(),
+                    'orders.receipt.headerTitle'.tr,
+                    style: _style(fontSize: 18, bold: true),
+                  ),
+                ),
+                pw.SizedBox(height: 8),
+
+                // Order ID and Date
+                pw.Center(
+                  child: pw.Text(
+                    'orders.receipt.orderNumber'.trParams({'id': order.id}),
                     style: _style(
-                      fontSize: 10,
+                      fontSize: 14,
                       bold: true,
-                      color: PdfColors.white,
+                      color: PdfColors.grey700,
                     ),
                   ),
                 ),
-              ),
-              pw.SizedBox(height: 20),
-
-              _buildDivider(),
-              pw.SizedBox(height: 16),
-
-              // Customer info
-              _buildSectionTitle('CUSTOMER INFORMATION'),
-              pw.SizedBox(height: 8),
-              _buildInfoRow('Name', order.customerName),
-              _buildInfoRow('Phone', order.formattedPhone),
-              pw.SizedBox(height: 16),
-
-              // Fulfillment / Address section
-              if (order.isPickup) ...[
-                _buildSectionTitle('IN-STORE PICKUP'),
-                pw.SizedBox(height: 8),
-                pw.Text(
-                  order.pickupAddress?.displayAddress.isNotEmpty == true
-                      ? order.pickupAddress!.displayAddress
-                      : (restaurantAddress?.trim().isNotEmpty == true
-                            ? restaurantAddress!.trim()
-                            : 'Pickup at store counter'),
-                  style: _style(fontSize: 11),
+                pw.SizedBox(height: 4),
+                pw.Center(
+                  child: pw.Text(
+                    _formatDateTime(order.createdAt),
+                    style: _style(fontSize: 11, color: PdfColors.grey600),
+                  ),
                 ),
                 pw.SizedBox(height: 16),
-              ] else ...[
-                _buildSectionTitle('DELIVERY ADDRESS'),
+
+                // Status badge
+                pw.Center(
+                  child: pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: pw.BoxDecoration(
+                      color: _getStatusColor(order.status),
+                      borderRadius: pw.BorderRadius.circular(4),
+                    ),
+                    child: pw.Text(
+                      isRtl ? statusLabel : statusLabel.toUpperCase(),
+                      style: _style(
+                        fontSize: 10,
+                        bold: true,
+                        color: PdfColors.white,
+                      ),
+                    ),
+                  ),
+                ),
+                pw.SizedBox(height: 20),
+
+                _buildDivider(),
+                pw.SizedBox(height: 16),
+
+                // Customer info
+                _buildSectionTitle('orders.receipt.customerInformation'.tr),
                 pw.SizedBox(height: 8),
-                if (order.dropoffAddress != null) ...[
+                _buildInfoRow('orders.receipt.name'.tr, order.customerName),
+                _buildInfoRow('orders.receipt.phone'.tr, order.formattedPhone),
+                pw.SizedBox(height: 16),
+
+                // Fulfillment / Address section
+                if (order.isPickup) ...[
+                  _buildSectionTitle('orders.receipt.inStorePickup'.tr),
+                  pw.SizedBox(height: 8),
                   pw.Text(
-                    order.dropoffAddress!.displayAddress,
+                    order.pickupAddress?.displayAddress.isNotEmpty == true
+                        ? order.pickupAddress!.displayAddress
+                        : (restaurantAddress?.trim().isNotEmpty == true
+                              ? restaurantAddress!.trim()
+                              : 'orders.receipt.pickupAtCounter'.tr),
                     style: _style(fontSize: 11),
                   ),
+                  pw.SizedBox(height: 16),
                 ] else ...[
-                  pw.Text(order.fullAddress, style: _style(fontSize: 11)),
+                  _buildSectionTitle('orders.receipt.deliveryAddress'.tr),
+                  pw.SizedBox(height: 8),
+                  if (order.dropoffAddress != null) ...[
+                    pw.Text(
+                      order.dropoffAddress!.displayAddress,
+                      style: _style(fontSize: 11),
+                    ),
+                  ] else ...[
+                    pw.Text(order.fullAddress, style: _style(fontSize: 11)),
+                  ],
+                  pw.SizedBox(height: 16),
                 ],
-                pw.SizedBox(height: 16),
-              ],
 
-              _buildDivider(),
-              pw.SizedBox(height: 16),
-
-              // Order items
-              _buildSectionTitle('ORDER ITEMS'),
-              pw.SizedBox(height: 12),
-              _buildItemsTable(order.items),
-              pw.SizedBox(height: 16),
-
-              _buildDivider(),
-              pw.SizedBox(height: 16),
-
-              // Payment summary
-              _buildSectionTitle('PAYMENT SUMMARY'),
-              pw.SizedBox(height: 12),
-              _buildPaymentSummary(
-                subtotal: subtotal,
-                deliveryFee: order.isPickup ? 0 : deliveryFee,
-                discountAmount: discountAmount,
-                tip: order.isPickup ? 0 : tip,
-                total: total,
-                isPaid: order.isPaid,
-                giftCardApplied: order.hasGiftCardPayment
-                    ? order.giftCardAmountApplied
-                    : null,
-                cardDue: (order.cardAmountDue ?? 0) > 0.0001
-                    ? order.cardAmountDue
-                    : null,
-                cashDue: (order.cashAmountDue ?? 0) > 0.0001
-                    ? order.cashAmountDue
-                    : null,
-                isFullGiftCard: order.isFullyPaidByGiftCard,
-              ),
-
-              // Notes if present
-              if (order.notes != null && order.notes!.isNotEmpty) ...[
-                pw.SizedBox(height: 16),
                 _buildDivider(),
                 pw.SizedBox(height: 16),
-                _buildSectionTitle(
-                  order.isPickup ? 'PICKUP NOTES' : 'ORDER NOTES',
-                ),
-                pw.SizedBox(height: 8),
-                pw.Text(
-                  order.notes!,
-                  style: _style(fontSize: 11, color: PdfColors.grey700),
-                ),
-              ],
 
-              // Driver info if assigned (delivery only)
-              if (!order.isPickup && order.driver != null) ...[
+                // Order items
+                _buildSectionTitle('orders.receipt.orderItems'.tr),
+                pw.SizedBox(height: 12),
+                _buildItemsTable(order.items, isRtl: isRtl),
                 pw.SizedBox(height: 16),
+
                 _buildDivider(),
                 pw.SizedBox(height: 16),
-                _buildSectionTitle('DRIVER INFORMATION'),
-                pw.SizedBox(height: 8),
-                _buildInfoRow('Name', order.driver!.name),
-                if (order.driver!.phone != null)
-                  _buildInfoRow('Phone', order.driver!.phone!),
+
+                // Payment summary
+                _buildSectionTitle('orders.receipt.paymentSummary'.tr),
+                pw.SizedBox(height: 12),
+                _buildPaymentSummary(
+                  subtotal: subtotal,
+                  deliveryFee: order.isPickup ? 0 : deliveryFee,
+                  discountAmount: discountAmount,
+                  tip: order.isPickup ? 0 : tip,
+                  total: total,
+                  isPaid: order.isPaid,
+                  giftCardApplied: order.hasGiftCardPayment
+                      ? order.giftCardAmountApplied
+                      : null,
+                  cardDue: (order.cardAmountDue ?? 0) > 0.0001
+                      ? order.cardAmountDue
+                      : null,
+                  cashDue: (order.cashAmountDue ?? 0) > 0.0001
+                      ? order.cashAmountDue
+                      : null,
+                  isFullGiftCard: order.isFullyPaidByGiftCard,
+                ),
+
+                // Notes if present
+                if (order.notes != null && order.notes!.isNotEmpty) ...[
+                  pw.SizedBox(height: 16),
+                  _buildDivider(),
+                  pw.SizedBox(height: 16),
+                  _buildSectionTitle(
+                    order.isPickup
+                        ? 'orders.receipt.pickupNotes'.tr
+                        : 'orders.receipt.orderNotes'.tr,
+                  ),
+                  pw.SizedBox(height: 8),
+                  pw.Text(
+                    order.notes!,
+                    style: _style(fontSize: 11, color: PdfColors.grey700),
+                  ),
+                ],
+
+                // Driver info if assigned (delivery only)
+                if (!order.isPickup && order.driver != null) ...[
+                  pw.SizedBox(height: 16),
+                  _buildDivider(),
+                  pw.SizedBox(height: 16),
+                  _buildSectionTitle('orders.receipt.driverInformation'.tr),
+                  pw.SizedBox(height: 8),
+                  _buildInfoRow('orders.receipt.name'.tr, order.driver!.name),
+                  if (order.driver!.phone != null)
+                    _buildInfoRow(
+                      'orders.receipt.phone'.tr,
+                      order.driver!.phone!,
+                    ),
+                ],
+
+                pw.Spacer(),
+
+                // Footer
+                _buildFooter(),
               ],
-
-              pw.Spacer(),
-
-              // Footer
-              _buildFooter(),
-            ],
+            ),
           );
         },
       ),
@@ -302,7 +314,11 @@ class PdfReceiptService {
     );
   }
 
-  static pw.Widget _buildItemsTable(List<OrderItemModel> items) {
+  static pw.Widget _buildItemsTable(
+    List<OrderItemModel> items, {
+    bool isRtl = false,
+  }) {
+    final priceAlign = isRtl ? pw.TextAlign.left : pw.TextAlign.right;
     return pw.Table(
       border: null,
       columnWidths: {
@@ -320,7 +336,7 @@ class PdfReceiptService {
             pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 8),
               child: pw.Text(
-                'QTY',
+                'orders.receipt.qty'.tr,
                 style: _style(
                   fontSize: 10,
                   bold: true,
@@ -331,7 +347,7 @@ class PdfReceiptService {
             pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 8),
               child: pw.Text(
-                'ITEM',
+                'orders.receipt.item'.tr,
                 style: _style(
                   fontSize: 10,
                   bold: true,
@@ -342,13 +358,13 @@ class PdfReceiptService {
             pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 8),
               child: pw.Text(
-                'PRICE',
+                'orders.receipt.price'.tr,
                 style: _style(
                   fontSize: 10,
                   bold: true,
                   color: PdfColors.grey600,
                 ),
-                textAlign: pw.TextAlign.right,
+                textAlign: priceAlign,
               ),
             ),
           ],
@@ -370,7 +386,9 @@ class PdfReceiptService {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      item.name.isNotEmpty ? item.name : 'Unknown Item',
+                      item.name.isNotEmpty
+                          ? item.name
+                          : 'orders.receipt.unknownItem'.tr,
                       style: _style(fontSize: 11),
                     ),
                     if (item.customizationsText != null &&
@@ -398,7 +416,7 @@ class PdfReceiptService {
                       ? '€${item.totalPrice.toStringAsFixed(2)}'
                       : '-',
                   style: _style(fontSize: 11),
-                  textAlign: pw.TextAlign.right,
+                  textAlign: priceAlign,
                 ),
               ),
             ],
@@ -424,19 +442,26 @@ class PdfReceiptService {
     return pw.Column(
       children: [
         if (subtotal > 0)
-          _buildSummaryRow('Subtotal', '€${subtotal.toStringAsFixed(2)}'),
+          _buildSummaryRow(
+            'orders.receipt.subtotal'.tr,
+            '€${subtotal.toStringAsFixed(2)}',
+          ),
         if (deliveryFee > 0)
           _buildSummaryRow(
-            'Delivery Fee',
+            'orders.receipt.deliveryFee'.tr,
             '€${deliveryFee.toStringAsFixed(2)}',
           ),
         if (discountAmount > 0)
           _buildSummaryRow(
-            'Discount',
+            'orders.receipt.discount'.tr,
             '-€${discountAmount.toStringAsFixed(2)}',
             isDiscount: true,
           ),
-        if (tip > 0) _buildSummaryRow('Tip', '€${tip.toStringAsFixed(2)}'),
+        if (tip > 0)
+          _buildSummaryRow(
+            'orders.receipt.tip'.tr,
+            '€${tip.toStringAsFixed(2)}',
+          ),
         pw.SizedBox(height: 8),
         pw.Container(
           padding: const pw.EdgeInsets.symmetric(vertical: 8),
@@ -446,7 +471,10 @@ class PdfReceiptService {
           child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              pw.Text('TOTAL', style: _style(fontSize: 14, bold: true)),
+              pw.Text(
+                'orders.receipt.total'.tr,
+                style: _style(fontSize: 14, bold: true),
+              ),
               pw.Text(
                 '€${total.toStringAsFixed(2)}',
                 style: _style(fontSize: 14, bold: true),
@@ -458,20 +486,24 @@ class PdfReceiptService {
           pw.SizedBox(height: 4),
           _buildSummaryRow(
             isFullGiftCard
-                ? 'Gift Card (Full Coverage)'
-                : 'Gift Card Applied',
+                ? 'orders.receipt.giftCardFull'.tr
+                : 'orders.receipt.giftCardApplied'.tr,
             '-€${giftCardApplied.toStringAsFixed(2)}',
             isDiscount: true,
           ),
         ],
         if (cardDue != null && cardDue > 0.0001)
           _buildSummaryRow(
-            isPaid ? 'Card Paid' : 'Card Due',
+            isPaid
+                ? 'orders.receipt.cardPaid'.tr
+                : 'orders.receipt.cardDue'.tr,
             '€${cardDue.toStringAsFixed(2)}',
           ),
         if (cashDue != null && cashDue > 0.0001)
           _buildSummaryRow(
-            isPaid ? 'Cash Paid' : 'Cash Due',
+            isPaid
+                ? 'orders.receipt.cashPaid'.tr
+                : 'orders.receipt.cashDue'.tr,
             '€${cashDue.toStringAsFixed(2)}',
           ),
         if (isFullGiftCard || isPaid) ...[
@@ -487,7 +519,9 @@ class PdfReceiptService {
               mainAxisAlignment: pw.MainAxisAlignment.center,
               children: [
                 pw.Text(
-                  isFullGiftCard ? 'PAID WITH GIFT CARD' : 'PAID ONLINE',
+                  isFullGiftCard
+                      ? 'orders.receipt.paidWithGiftCard'.tr
+                      : 'orders.receipt.paidOnline'.tr,
                   style: _style(
                     fontSize: 10,
                     bold: true,
@@ -538,19 +572,44 @@ class PdfReceiptService {
         pw.SizedBox(height: 12),
         pw.Center(
           child: pw.Text(
-            'Thank you for your order!',
+            'orders.receipt.thankYou'.tr,
             style: _style(fontSize: 12, bold: true),
           ),
         ),
         pw.SizedBox(height: 4),
         pw.Center(
           child: pw.Text(
-            'Powered by TaybGo',
+            'orders.receipt.poweredBy'.tr,
             style: _style(fontSize: 9, color: PdfColors.grey500),
           ),
         ),
       ],
     );
+  }
+
+  static String _localizedStatusLabel(OrderStatusEnum status) {
+    switch (status) {
+      case OrderStatusEnum.pending:
+        return 'orders.status.pending'.tr;
+      case OrderStatusEnum.searchingForDriver:
+        return 'orders.status.searchingForDriver'.tr;
+      case OrderStatusEnum.driverNotificationSent:
+        return 'orders.status.driverNotificationSent'.tr;
+      case OrderStatusEnum.accepted:
+        return 'orders.status.accepted'.tr;
+      case OrderStatusEnum.onTheWay:
+        return 'orders.status.onTheWay'.tr;
+      case OrderStatusEnum.delivered:
+        return 'orders.status.delivered'.tr;
+      case OrderStatusEnum.restaurantDelivered:
+        return 'orders.status.restaurantDelivered'.tr;
+      case OrderStatusEnum.expired:
+        return 'orders.status.expired'.tr;
+      case OrderStatusEnum.rejected:
+        return 'orders.status.rejected'.tr;
+      case OrderStatusEnum.cancelled:
+        return 'orders.status.cancelled'.tr;
+    }
   }
 
   static PdfColor _getStatusColor(OrderStatusEnum status) {
@@ -576,25 +635,12 @@ class PdfReceiptService {
   }
 
   static String _formatDateTime(DateTime dateTime) {
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final hour = dateTime.hour > 12 ? dateTime.hour - 12 : dateTime.hour;
-    final period = dateTime.hour >= 12 ? 'PM' : 'AM';
-    final hourStr = hour == 0 ? '12' : hour.toString();
-    final minuteStr = dateTime.minute.toString().padLeft(2, '0');
-    return '${months[dateTime.month - 1]} ${dateTime.day}, ${dateTime.year} at $hourStr:$minuteStr $period';
+    final day = dateTime.day.toString().padLeft(2, '0');
+    final month = dateTime.month.toString().padLeft(2, '0');
+    final year = dateTime.year.toString();
+    final hour = dateTime.hour.toString().padLeft(2, '0');
+    final minute = dateTime.minute.toString().padLeft(2, '0');
+    return '$day.$month.$year $hour:$minute';
   }
 
   /// Save PDF to device and return file path (mobile only)
@@ -628,14 +674,14 @@ class PdfReceiptService {
     try {
       await Printing.layoutPdf(
         onLayout: (PdfPageFormat format) async => pdfData,
-        name: 'Receipt - Order #$orderId',
+        name: 'orders.receipt.sheetTitle'.trParams({'id': orderId}),
       );
     } catch (e) {
       // Fallback to share if print fails
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Printing not available. Downloading instead...'),
+          SnackBar(
+            content: Text('orders.receipt.printingUnavailable'.tr),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -685,8 +731,8 @@ class PdfReceiptService {
       );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Receipt downloaded'),
+          SnackBar(
+            content: Text('orders.receipt.downloaded'.tr),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -716,7 +762,7 @@ class PdfReceiptService {
               ),
               const SizedBox(height: 16),
               Text(
-                'Receipt - Order #${order.id}',
+                'orders.receipt.sheetTitle'.trParams({'id': order.id}),
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -725,7 +771,7 @@ class PdfReceiptService {
               const SizedBox(height: 16),
               ListTile(
                 leading: const Icon(Icons.print_outlined),
-                title: const Text('Print Receipt'),
+                title: Text('orders.receipt.printReceipt'.tr),
                 onTap: () {
                   Navigator.pop(ctx);
                   printReceipt(context, pdfData, order.id);
@@ -733,7 +779,7 @@ class PdfReceiptService {
               ),
               ListTile(
                 leading: const Icon(Icons.share_outlined),
-                title: const Text('Share Receipt'),
+                title: Text('orders.receipt.shareReceipt'.tr),
                 onTap: () {
                   Navigator.pop(ctx);
                   shareReceipt(pdfData, order.id);
@@ -741,14 +787,16 @@ class PdfReceiptService {
               ),
               ListTile(
                 leading: const Icon(Icons.download_outlined),
-                title: const Text('Save to Device'),
+                title: Text('orders.receipt.saveToDevice'.tr),
                 onTap: () async {
                   Navigator.pop(ctx);
                   final path = await savePdf(pdfData, order.id);
                   if (context.mounted && path != null) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Receipt saved to: $path'),
+                        content: Text(
+                          'orders.receipt.savedTo'.trParams({'path': path}),
+                        ),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );

@@ -94,7 +94,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
           // Title
           Text(
-            'Forgot your password?',
+            'auth.forgotPasswordTitle'.tr,
             style: TextStyle(
               fontSize: 24.sp,
               fontWeight: FontWeight.bold,
@@ -105,7 +105,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           SizedBox(height: 12.h),
 
           Text(
-            'Enter your email address and we\'ll send you a link to reset your password.',
+            'auth.forgotPasswordSubtitle'.tr,
             style: TextStyle(
               fontSize: 14.sp,
               color: isDark ? DarkColors.textSecondary : LightColors.textSecondary,
@@ -167,7 +167,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         SizedBox(height: 32.h),
 
         Text(
-          'Check your email',
+          'auth.checkYourEmail'.tr,
           style: TextStyle(
             fontSize: 24.sp,
             fontWeight: FontWeight.bold,
@@ -178,7 +178,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         SizedBox(height: 12.h),
 
         Text(
-          'We\'ve sent a password reset link to\n${_emailController.text}',
+          'auth.resetLinkSentTo'.trParams({'email': _emailController.text}),
           style: TextStyle(
             fontSize: 14.sp,
             color: isDark ? DarkColors.textSecondary : LightColors.textSecondary,
@@ -200,7 +200,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               setState(() => _emailSent = false);
             },
             child: Text(
-              'Didn\'t receive email? Try again',
+              'auth.didNotReceiveEmailTryAgain'.tr,
               style: TextStyle(
                 fontSize: 14.sp,
                 color: Theme.of(context).colorScheme.primary,

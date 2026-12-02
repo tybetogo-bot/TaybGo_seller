@@ -144,7 +144,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'Already have an account? ',
+                          '${'auth.alreadyHaveAccount'.tr} ',
                           style: TextStyle(
                             fontSize: 14.sp,
                             color: isDark ? DarkColors.textSecondary : LightColors.textSecondary,
@@ -153,7 +153,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         TextButton(
                           onPressed: () => context.go(Routes.login),
                           child: Text(
-                            'Login',
+                            'auth.signIn'.tr,
                             style: TextStyle(
                               fontSize: 14.sp,
                               fontWeight: FontWeight.w600,

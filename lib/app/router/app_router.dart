@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/i18n/i18n.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/otp_screen.dart';
@@ -129,12 +130,14 @@ class AppRouter {
     routes: [
       GoRoute(
         path: Routes.addPromotion,
-        builder: (context, state) => const PromotionEditorScreen(),
+        builder: (context, state) =>
+            const MandatoryEmailGateWrapper(child: PromotionEditorScreen()),
       ),
       GoRoute(
         path: Routes.editPromotion,
-        builder: (context, state) =>
-            PromotionEditorScreen(promoId: state.pathParameters['promoId']),
+        builder: (context, state) => MandatoryEmailGateWrapper(
+          child: PromotionEditorScreen(promoId: state.pathParameters['promoId']),
+        ),
       ),
       // Splash screen
       GoRoute(
@@ -147,35 +150,43 @@ class AppRouter {
       GoRoute(
         path: Routes.addCoupon,
         name: Routes.addCouponName,
-        builder: (context, state) => const AddEditCouponScreen(),
+        builder: (context, state) =>
+            const MandatoryEmailGateWrapper(child: AddEditCouponScreen()),
       ),
       GoRoute(
         path: Routes.editCoupon,
         name: Routes.editCouponName,
         builder: (context, state) {
           final couponId = state.pathParameters['couponId']!;
-          return AddEditCouponScreen(couponId: couponId);
+          return MandatoryEmailGateWrapper(
+            child: AddEditCouponScreen(couponId: couponId),
+          );
         },
       ),
 
       GoRoute(
         path: Routes.addRescueDeal,
-        builder: (context, state) =>
-            const RescueTheme(child: RescueDealEditorScreen()),
+        builder: (context, state) => const MandatoryEmailGateWrapper(
+          child: RescueTheme(child: RescueDealEditorScreen()),
+        ),
       ),
       GoRoute(
         path: Routes.editRescueDeal,
-        builder: (context, state) => RescueTheme(
-          child: RescueDealEditorScreen(
-            dealId: state.pathParameters['dealId']!,
+        builder: (context, state) => MandatoryEmailGateWrapper(
+          child: RescueTheme(
+            child: RescueDealEditorScreen(
+              dealId: state.pathParameters['dealId']!,
+            ),
           ),
         ),
       ),
       GoRoute(
         path: Routes.rescueDealDetails,
-        builder: (context, state) => RescueTheme(
-          child: RescueDealDetailsScreen(
-            dealId: state.pathParameters['dealId']!,
+        builder: (context, state) => MandatoryEmailGateWrapper(
+          child: RescueTheme(
+            child: RescueDealDetailsScreen(
+              dealId: state.pathParameters['dealId']!,
+            ),
           ),
         ),
       ),
@@ -254,7 +265,7 @@ class AppRouter {
           // The profile-prefixed routes below remain available for the
           // existing settings navigation.
           GoRoute(
-            path: 'notifications',
+            path: Routes.notificationsCenter,
             name: Routes.notificationsCenterName,
             builder: (context, state) => const NotificationsScreen(),
           ),
@@ -487,15 +498,15 @@ class AppRouter {
             const Icon(Icons.error_outline, size: 64, color: Colors.red),
             const SizedBox(height: 16),
             Text(
-              'Page not found',
+              'errors.pageNotFound'.tr,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
-            Text(state.error?.message ?? 'Unknown error'),
+            Text(state.error?.message ?? 'errors.unknown'.tr),
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () => context.go(Routes.home),
-              child: const Text('Go Home'),
+              child: Text('common.goHome'.tr),
             ),
           ],
         ),

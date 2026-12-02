@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/routes.dart';
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/responsive/responsive.dart';
 import '../../../auth/application/auth_state.dart';
 import '../../../restaurant/application/restaurant_state.dart';
@@ -311,7 +312,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                             ),
                             SizedBox(width: 8.w),
                             Text(
-                              'Seller Portal',
+                              'splash.sellerPortal'.tr,
                               style: TextStyle(
                                 fontSize: 16.sp,
                                 fontWeight: FontWeight.w600,

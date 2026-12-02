@@ -41,7 +41,8 @@
     "required": "Required",
     "missing": "Missing",
     "all": "All",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "goHome": "Go Home"
   },
   "auth": {
     "phoneNumber": "Phone Number",
@@ -77,7 +78,13 @@
     "sendResetLink": "Send Reset Link",
     "backToLogin": "Back to Login",
     "emailGateTitle": "Add Your Email Address",
-    "emailGateSubtitle": "A valid email address is required for store statements and account notifications."
+    "emailGateSubtitle": "A valid email address is required for store statements and account notifications.",
+    "forgotPasswordTitle": "Forgot your password?",
+    "forgotPasswordSubtitle": "Enter your email address and we'll send you a link to reset your password.",
+    "checkYourEmail": "Check your email",
+    "resetLinkSentTo": "We've sent a password reset link to\n{email}",
+    "didNotReceiveEmailTryAgain": "Didn't receive email? Try again",
+    "alreadyHaveAccount": "Already have an account?"
   },
   "update": {
     "requiredTitle": "Update required",
@@ -131,7 +138,11 @@
       "otpDisabledForSeller": "OTP sign-in is unavailable for sellers. Please use your password.",
       "forbidden": "Access denied. You don't have permission to access this.",
       "sessionExpired": "Your session has expired. Please log in again."
-    }
+    },
+    "generic": "Something went wrong. Please try again.",
+    "unauthorized": "Unauthorized access. Please sign in again.",
+    "pageNotFound": "Page not found",
+    "unknown": "Unknown error"
   },
   "navigation": {
     "home": "Home",
@@ -207,7 +218,8 @@
       "delivered": "Delivered",
       "restaurantDelivered": "Restaurant Delivered",
       "rejected": "Rejected",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "expired": "Expired"
     },
     "requestDriver": "Request Driver",
     "markRestaurantDelivered": "Mark Restaurant Delivered",
@@ -404,7 +416,42 @@
       "shareReceipt": "Share Receipt",
       "saveToDevice": "Save to Device",
       "receiptSaved": "Receipt saved",
-      "thankYou": "Thank you for your order!"
+      "thankYou": "Thank you for your order!",
+      "headerTitle": "ORDER RECEIPT",
+      "orderNumber": "Order #{id}",
+      "customerInformation": "CUSTOMER INFORMATION",
+      "name": "Name",
+      "phone": "Phone",
+      "inStorePickup": "IN-STORE PICKUP",
+      "pickupAtCounter": "Pickup at store counter",
+      "deliveryAddress": "DELIVERY ADDRESS",
+      "orderItems": "ORDER ITEMS",
+      "qty": "QTY",
+      "item": "ITEM",
+      "price": "PRICE",
+      "unknownItem": "Unknown Item",
+      "paymentSummary": "PAYMENT SUMMARY",
+      "subtotal": "Subtotal",
+      "deliveryFee": "Delivery Fee",
+      "discount": "Discount",
+      "tip": "Tip",
+      "total": "TOTAL",
+      "giftCardFull": "Gift Card (Full Coverage)",
+      "giftCardApplied": "Gift Card Applied",
+      "cardPaid": "Card Paid",
+      "cardDue": "Card Due",
+      "cashPaid": "Cash Paid",
+      "cashDue": "Cash Due",
+      "paidWithGiftCard": "PAID WITH GIFT CARD",
+      "paidOnline": "PAID ONLINE",
+      "pickupNotes": "PICKUP NOTES",
+      "orderNotes": "ORDER NOTES",
+      "driverInformation": "DRIVER INFORMATION",
+      "poweredBy": "Powered by TaybGo",
+      "sheetTitle": "Receipt - Order #{id}",
+      "printingUnavailable": "Printing not available. Downloading instead...",
+      "downloaded": "Receipt downloaded",
+      "savedTo": "Receipt saved to: {path}"
     },
     "scan": {
       "title": "AI Scan Order",
@@ -600,6 +647,9 @@
       "waitCustomer": "Keep Waiting",
       "proceedResolve": "Proceed / Resolve",
       "resolveInDetailsHint": "Customer has not responded to the change request yet. Review or resolve in Order Details."
+    },
+    "timeline": {
+      "current": "Current"
     }
   },
   "address": {
@@ -835,7 +885,8 @@
     "ordersQuickTour": "Orders Quick Tour",
     "ordersQuickTourDesc": "Learn order management basics (~2 mins)",
     "menuQuickTour": "Menu Quick Tour",
-    "menuQuickTourDesc": "Master menu management (~2 mins)"
+    "menuQuickTourDesc": "Master menu management (~2 mins)",
+    "documentationComingSoon": "Documentation coming soon!"
   },
   "profile": {
     "title": "Profile",
@@ -1299,14 +1350,21 @@
     "noItems": "No items in this category",
     "errorLoading": "Failed to load menu",
     "retry": "Retry",
-    "restaurantNotFound": "Restaurant not found"
+    "restaurantNotFound": "Restaurant not found",
+    "ingredients": "Ingredients",
+    "customizations": "Customizations",
+    "addOns": "Add-ons",
+    "removable": "Removable"
   },
   "menuShare": {
     "title": "Share Your Menu",
     "qrCode": "Scan QR code to view public menu",
     "copyLink": "Copy Link",
     "linkCopied": "Link copied to clipboard!",
-    "previewMenu": "Preview Public Menu"
+    "previewMenu": "Preview Public Menu",
+    "tapToView": "Tap to view QR code and link",
+    "copy": "Copy",
+    "preview": "Preview"
   },
   "kb": {
     "categories": {
@@ -1791,7 +1849,8 @@
     "errorPickingPhoto": "Failed to pick photo",
     "errorPickingFile": "Failed to pick file",
     "uploadInProgressWait": "Please wait for document upload to finish.",
-    "birthdate": "Birthdate"
+    "birthdate": "Birthdate",
+    "couldNotReadSelectedFile": "Could not read the selected file."
   },
   "pendingReview": {
     "title": "Under Review",
@@ -1935,5 +1994,8 @@
   },
   "home": {
     "minOrderBadge": "Min €{amount}"
+  },
+  "splash": {
+    "sellerPortal": "Seller Portal"
   }
 }
