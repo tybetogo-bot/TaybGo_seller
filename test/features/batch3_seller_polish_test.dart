@@ -564,6 +564,68 @@ void main() {
       },
     );
 
+    testWidgets(
+      'S-M2b: IncomingOrderAlert shows the customer note from an accepted change request',
+      (tester) async {
+        tester.view.physicalSize = const Size(430, 932);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final orderWithNote = OrderModel.fromJson({
+          'id': 306,
+          'created_at': DateTime.now().toIso8601String(),
+          'order_type': 'FOOD',
+          'status': 'PENDING',
+          'customer_name': 'Lukas',
+          'subtotal_amount': '24.50',
+          'total_amount': '24.50',
+          'seller_total_amount': '24.50',
+          'items': [
+            {
+              'id': 1,
+              'item': 10,
+              'item_name': 'Olive Oil',
+              'quantity': 1,
+              'unit_price_snapshot': '24.50',
+            },
+          ],
+          'latest_change_request': {
+            'id': 'cr-1',
+            'status': 'APPROVED',
+            'customer_note': 'Please add extra bread',
+            'previous_total': '24.50',
+            'proposed_total': '26.50',
+            'delta_amount': '2.00',
+          },
+        });
+
+        await tester.pumpWidget(
+          ScreenUtilInit(
+            designSize: const Size(390, 844),
+            builder: (_, _) => MaterialApp(
+              home: Scaffold(
+                body: IncomingOrderAlert(
+                  orders: [orderWithNote],
+                  onAccept: (_, _) async => true,
+                  onReject: (_) async => true,
+                  onDismiss: (_) {},
+                  previewOnly: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(
+          find.text('orders.changeRequest.customerNoteLabel'.tr),
+          findsOneWidget,
+        );
+        expect(find.text('Please add extra bread'), findsOneWidget);
+      },
+    );
+
     test(
       'S-M3: PdfReceiptService generates receipt PDF for PICKUP and full/partial gift card splits',
       () async {
